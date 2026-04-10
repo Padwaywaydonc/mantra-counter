@@ -67,8 +67,8 @@ function saveTodayCount(count) {
         sessions = updated;
     }
 
-    if (sessions.size() > 30) {
-        sessions = sessions.slice(0, 30);
+    if (sessions.size() > 365) {
+        sessions = sessions.slice(0, 365);
     }
 
     App.Storage.setValue("sessions", sessions);
