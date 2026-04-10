@@ -1,0 +1,7 @@
+project.manifest = manifest.xml
+
+base.sourcePath = source
+base.resourcePath = resources
+
+fr45.sourcePath = $(base.sourcePath)
+fr45.resourcePath = $(base.resourcePath)

@@ -1,0 +1,6 @@
+# build output
+bin/
+
+# signing keys — never commit these
+*.pem
+*.der
