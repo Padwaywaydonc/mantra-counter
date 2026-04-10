@@ -1,11 +1,13 @@
 using Toybox.WatchUi as Ui;
 using Toybox.Graphics as Gfx;
 
-// Main counting screen.
-// Layout (176×176 round display):
-//   y=28  — "MANTRA" label (small, gray)
-//   y=88  — count in big digits (white, centered)
-//   y=158 — hint text (tiny, dark gray)
+// Main counting screen — ensō style.
+// Screen: 208×208 round, center: (104, 104)
+//
+// Layout:
+//   Ensō ring  — thick white arc (radii 80–92), gap at top-right (~40°)
+//   Count      — FONT_NUMBER_HOT, white, centered in circle
+//   Hint       — FONT_XTINY, dark gray, bottom
 class CounterView extends Ui.View {
     private var _count;
 
@@ -16,7 +18,6 @@ class CounterView extends Ui.View {
 
     function onLayout(dc) {}
 
-    // Called every time this view becomes visible — reload today's count.
     function onShow() {
         _count = loadTodayCount();
         Ui.requestUpdate();
@@ -27,25 +28,27 @@ class CounterView extends Ui.View {
         dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
         dc.clear();
 
-        // "MANTRA" title
-        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(88, 28, Gfx.FONT_SMALL, "MANTRA",
-            Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
-
-        // Count — large number
+        // Ensō — thick incomplete circle, gap at top-right (~40°)
+        // Garmin angles: 0=east, 90=north. Gap between 70° and 110°.
+        // ARC_COUNTER_CLOCKWISE from 110° → 70° = 320° of arc.
         dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(88, 90, Gfx.FONT_NUMBER_HOT, _count.toString(),
+        for (var r = 80; r <= 92; r++) {
+            dc.drawArc(104, 104, r, Gfx.ARC_COUNTER_CLOCKWISE, 110, 70);
+        }
+
+        // Count — large, white, centered
+        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(104, 104, Gfx.FONT_NUMBER_HOT, _count.toString(),
             Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
 
-        // Navigation hint
+        // Subtle nav hint
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(88, 158, Gfx.FONT_XTINY, "UP: history",
+        dc.drawText(104, 185, Gfx.FONT_XTINY, "UP: history",
             Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
     }
 
     function onHide() {}
 
-    // Increment today's count and persist it immediately.
     function increment() {
         _count = _count + 1;
         saveTodayCount(_count);

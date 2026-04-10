@@ -2,11 +2,8 @@ using Toybox.WatchUi as Ui;
 using Toybox.Graphics as Gfx;
 using Toybox.Lang as Lang;
 
-// History screen — shows past daily sessions as a scrollable list.
-// Shows 5 rows at a time; UP/DOWN scrolls; BACK returns to counter.
-//
-// Each row: "M/D" on the left, count in green on the right.
-// Today's entry (index 0) is shown in white; older entries in light gray.
+// History screen — monochrome minimal, 208×208.
+// 5 rows visible, scrollable. Today in white, older in dark gray.
 class HistoryView extends Ui.View {
     private var _sessions;
     private var _offset;
@@ -28,19 +25,12 @@ class HistoryView extends Ui.View {
         Ui.requestUpdate();
     }
 
-    // Called by HistoryDelegate to scroll the list.
     function scroll(delta) {
         var maxOffset = _sessions.size() - VISIBLE_ROWS;
-        if (maxOffset < 0) {
-            maxOffset = 0;
-        }
+        if (maxOffset < 0) { maxOffset = 0; }
         _offset = _offset + delta;
-        if (_offset < 0) {
-            _offset = 0;
-        }
-        if (_offset > maxOffset) {
-            _offset = maxOffset;
-        }
+        if (_offset < 0) { _offset = 0; }
+        if (_offset > maxOffset) { _offset = maxOffset; }
         Ui.requestUpdate();
     }
 
@@ -49,51 +39,47 @@ class HistoryView extends Ui.View {
         dc.clear();
 
         // Title
-        dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
-        dc.drawText(88, 14, Gfx.FONT_SMALL, "HISTORY",
+        dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+        dc.drawText(104, 16, Gfx.FONT_SMALL, "HISTORY",
             Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
 
         // Separator
         dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-        dc.drawLine(20, 26, 156, 26);
+        dc.drawLine(24, 30, 184, 30);
 
         if (_sessions.size() == 0) {
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(88, 88, Gfx.FONT_SMALL, "No history yet",
+            dc.drawText(104, 104, Gfx.FONT_SMALL, "no history yet",
                 Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
             return;
         }
 
         var end = _offset + VISIBLE_ROWS;
-        if (end > _sessions.size()) {
-            end = _sessions.size();
-        }
+        if (end > _sessions.size()) { end = _sessions.size(); }
 
         for (var i = _offset; i < end; i++) {
             var session = _sessions[i];
             var dateStr = session["d"];
             var countStr = session["c"].toString();
-            var y = 38 + (i - _offset) * ROW_HEIGHT;
+            var y = 44 + (i - _offset) * ROW_HEIGHT;
 
-            // Today's entry is brighter
+            // Today in white, older entries in dark gray
             if (i == 0) {
                 dc.setColor(Gfx.COLOR_WHITE, Gfx.COLOR_TRANSPARENT);
             } else {
-                dc.setColor(Gfx.COLOR_LT_GRAY, Gfx.COLOR_TRANSPARENT);
+                dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
             }
-            dc.drawText(24, y, Gfx.FONT_TINY, dateStr,
+            dc.drawText(28, y, Gfx.FONT_TINY, dateStr,
                 Gfx.TEXT_JUSTIFY_LEFT | Gfx.TEXT_JUSTIFY_VCENTER);
-
-            dc.setColor(Gfx.COLOR_GREEN, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(152, y, Gfx.FONT_TINY, countStr,
+            dc.drawText(180, y, Gfx.FONT_TINY, countStr,
                 Gfx.TEXT_JUSTIFY_RIGHT | Gfx.TEXT_JUSTIFY_VCENTER);
         }
 
-        // Scroll position indicator (shown only when list is longer than visible)
+        // Scroll indicator
         if (_sessions.size() > VISIBLE_ROWS) {
             dc.setColor(Gfx.COLOR_DK_GRAY, Gfx.COLOR_TRANSPARENT);
-            dc.drawText(88, 164, Gfx.FONT_XTINY,
-                Lang.format("$1$-$2$ / $3$", [_offset + 1, end, _sessions.size()]),
+            dc.drawText(104, 190, Gfx.FONT_XTINY,
+                Lang.format("$1$/$2$", [_offset + 1, _sessions.size()]),
                 Gfx.TEXT_JUSTIFY_CENTER | Gfx.TEXT_JUSTIFY_VCENTER);
         }
     }
