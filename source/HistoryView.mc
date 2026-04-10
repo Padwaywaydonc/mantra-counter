@@ -8,8 +8,8 @@ using Toybox.Lang as Lang;
 // Each row: "M/D" on the left, count in green on the right.
 // Today's entry (index 0) is shown in white; older entries in light gray.
 class HistoryView extends Ui.View {
-    private var _sessions as Array;
-    private var _offset as Number;
+    private var _sessions;
+    private var _offset;
 
     private const ROW_HEIGHT = 26;
     private const VISIBLE_ROWS = 5;
@@ -20,7 +20,7 @@ class HistoryView extends Ui.View {
         _offset = 0;
     }
 
-    function onLayout(dc as Gfx.Dc) {}
+    function onLayout(dc) {}
 
     function onShow() {
         _sessions = loadSessions();
@@ -29,7 +29,7 @@ class HistoryView extends Ui.View {
     }
 
     // Called by HistoryDelegate to scroll the list.
-    function scroll(delta as Number) {
+    function scroll(delta) {
         var maxOffset = _sessions.size() - VISIBLE_ROWS;
         if (maxOffset < 0) {
             maxOffset = 0;
@@ -44,7 +44,7 @@ class HistoryView extends Ui.View {
         Ui.requestUpdate();
     }
 
-    function onUpdate(dc as Gfx.Dc) {
+    function onUpdate(dc) {
         dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
         dc.clear();
 
@@ -70,9 +70,9 @@ class HistoryView extends Ui.View {
         }
 
         for (var i = _offset; i < end; i++) {
-            var session = _sessions[i] as Dictionary;
-            var dateStr = session["d"] as String;
-            var countStr = (session["c"] as Number).toString();
+            var session = _sessions[i];
+            var dateStr = session["d"];
+            var countStr = session["c"].toString();
             var y = 38 + (i - _offset) * ROW_HEIGHT;
 
             // Today's entry is brighter

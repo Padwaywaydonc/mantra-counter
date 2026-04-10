@@ -33,7 +33,7 @@ function loadSessions() {
     if (data == null) {
         return [];
     }
-    return data as Array;
+    return data;
 }
 
 // Returns the mantra count for today (0 if today has no entry yet).
@@ -41,9 +41,9 @@ function loadTodayCount() {
     var sessions = loadSessions();
     var today = getTodayKey();
     if (sessions.size() > 0) {
-        var first = sessions[0] as Dictionary;
-        if ((first["d"] as String).equals(today)) {
-            return first["c"] as Number;
+        var first = sessions[0];
+        if (first["d"].equals(today)) {
+            return first["c"];
         }
     }
     return 0;
@@ -52,17 +52,17 @@ function loadTodayCount() {
 // Persists the count for today. Creates a new session entry if today is new;
 // updates the existing one if today is already the most recent session.
 // Keeps at most 30 sessions.
-function saveTodayCount(count as Number) {
+function saveTodayCount(count) {
     var sessions = loadSessions();
     var today = getTodayKey();
     var entry = {"d" => today, "c" => count};
 
-    if (sessions.size() > 0 && (sessions[0] as Dictionary)["d"].equals(today)) {
+    if (sessions.size() > 0 && sessions[0]["d"].equals(today)) {
         // Update today's existing entry
         sessions[0] = entry;
     } else {
         // Prepend a new entry for today
-        var updated = [entry] as Array;
+        var updated = [entry];
         updated.addAll(sessions);
         sessions = updated;
     }

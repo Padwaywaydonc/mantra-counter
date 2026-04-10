@@ -3,24 +3,19 @@
     <iq:application
         entry="MantraCounterApp"
         id="a3872ef0-cafe-babe-1234-000000000001"
-        minSdkVersion="3.2.0"
+        launcherIcon="@Drawables.LauncherIcon"
+        minSdkVersion="3.4.0"
         name="@Strings.AppName"
-        type="app"
+        type="watch-app"
         version="1.0.0"
     >
         <iq:products>
-            <iq:product id="fr45"/>
+            <iq:product id="fr55"/>
         </iq:products>
 
         <iq:languages>
-            <iq:language id="eng"/>
+            <iq:language>eng</iq:language>
         </iq:languages>
-
-        <iq:build>
-            <iq:compiler-options>
-                <iq:option name="output" value="bin/"/>
-            </iq:compiler-options>
-        </iq:build>
 
     </iq:application>
 </iq:manifest>

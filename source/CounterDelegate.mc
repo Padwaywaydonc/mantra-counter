@@ -12,7 +12,7 @@ class CounterDelegate extends Ui.BehaviorDelegate {
         _view = view;
     }
 
-    function onKey(keyEvent as Ui.KeyEvent) as Boolean {
+    function onKey(keyEvent) {
         var key = keyEvent.getKey();
 
         if (key == Ui.KEY_ENTER) {

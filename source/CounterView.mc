@@ -7,14 +7,14 @@ using Toybox.Graphics as Gfx;
 //   y=88  — count in big digits (white, centered)
 //   y=158 — hint text (tiny, dark gray)
 class CounterView extends Ui.View {
-    private var _count as Number;
+    private var _count;
 
     function initialize() {
         View.initialize();
         _count = 0;
     }
 
-    function onLayout(dc as Gfx.Dc) {}
+    function onLayout(dc) {}
 
     // Called every time this view becomes visible — reload today's count.
     function onShow() {
@@ -22,7 +22,7 @@ class CounterView extends Ui.View {
         Ui.requestUpdate();
     }
 
-    function onUpdate(dc as Gfx.Dc) {
+    function onUpdate(dc) {
         // Black background
         dc.setColor(Gfx.COLOR_BLACK, Gfx.COLOR_BLACK);
         dc.clear();

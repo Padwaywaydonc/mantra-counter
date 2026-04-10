@@ -12,7 +12,7 @@ class HistoryDelegate extends Ui.BehaviorDelegate {
         _view = view;
     }
 
-    function onKey(keyEvent as Ui.KeyEvent) as Boolean {
+    function onKey(keyEvent) {
         var key = keyEvent.getKey();
 
         if (key == Ui.KEY_DOWN) {
@@ -29,7 +29,7 @@ class HistoryDelegate extends Ui.BehaviorDelegate {
     }
 
     // BACK button — pop history and slide back down to the counter.
-    function onBack() as Boolean {
+    function onBack() {
         Ui.popView(Ui.SLIDE_DOWN);
         return true;
     }
