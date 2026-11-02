@@ -56,7 +56,14 @@ final class CounterStoreTests: XCTestCase {
         XCTAssertEqual(store.days.count, CounterStore.maxDays)
     }
 
-    func testHistoryLabelMatchesWatchStyle() {
-        XCTAssertEqual(HistoryView.label(for: "2026-11-02"), "11/2")
+    func testHistoryLabelShowsWeekdayAndDate() {
+        let label = HistoryView.label(for: "2026-11-02", today: today, locale: Locale(identifier: "en_GB"))
+        XCTAssertTrue(label.contains("Monday") && label.contains("2") && label.contains("November"), label)
+        XCTAssertFalse(label.contains("2026"), label)
+    }
+
+    func testHistoryLabelAddsYearForOlderYears() {
+        let label = HistoryView.label(for: "2025-03-14", today: today, locale: Locale(identifier: "en_GB"))
+        XCTAssertTrue(label.contains("2025"), label)
     }
 }

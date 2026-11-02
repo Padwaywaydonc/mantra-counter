@@ -1,65 +1,92 @@
 import SwiftUI
 
-/// Main screen — pure number, like the watch app. Taps on the ring count;
-/// the small −1 / +1 buttons correct a missed or extra tap.
+/// Main screen: today's count inside a mala of 108 beads. Taps on the ring count;
+/// the small −1 / +1 buttons correct a missed or extra tap. Press and hold the
+/// screen for the meditation timer.
 struct CounterView: View {
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
+    @State private var meditating = false
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            Text("\(store.todayCount)")
-                .font(.system(size: 120, weight: .thin, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: store.todayCount)
-
-            VStack {
+            VStack(spacing: 0) {
                 Text(statusText)
-                    .font(.footnote)
-                    .foregroundStyle(.gray)
+                    .font(Theme.zen(13, weight: .light))
+                    .foregroundStyle(Theme.dim)
+                    .padding(.top, 8)
+
                 Spacer()
+
+                ZStack {
+                    MalaView(filled: Mala.filled(for: store.todayCount))
+                    VStack(spacing: 4) {
+                        Text("\(store.todayCount)")
+                            .font(Theme.zen(88))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.ink)
+                            .contentTransition(.numericText())
+                            .animation(.easeOut(duration: 0.2), value: store.todayCount)
+                        Text(roundsText)
+                            .font(Theme.zen(15, weight: .light))
+                            .foregroundStyle(Theme.dim)
+                    }
+                }
+                .padding(.horizontal, 24)
+
+                Spacer()
+
                 HStack(spacing: 48) {
                     correctionButton("minus", action: store.decrement)
                     correctionButton("plus", action: store.increment)
                 }
-                .padding(.bottom, 24)
+                Text("hold for meditation")
+                    .font(Theme.zen(12, weight: .light))
+                    .foregroundStyle(Theme.faint)
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
             }
-            .padding(.top, 8)
         }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.8) { meditating = true }
+        .fullScreenCover(isPresented: $meditating) { MeditationView() }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink { HistoryView() } label: { Image(systemName: "clock") }
+                NavigationLink { HistoryView() } label: { Image(systemName: "calendar") }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { SettingsView() } label: { Image(systemName: "slider.horizontal.3") }
             }
         }
-        .tint(.gray)
+        .tint(Theme.dim)
+    }
+
+    private var roundsText: String {
+        let rounds = Mala.rounds(for: store.todayCount)
+        return rounds == 0 ? "today" : "\(rounds) \(rounds == 1 ? "mala" : "malas")"
     }
 
     private var statusText: String {
         switch ring.state {
         case .bluetoothOff: return "Bluetooth is off"
         case .unauthorized: return "Allow Bluetooth in Settings"
-        case .searching: return "Searching for ring…"
-        case .connecting: return "Connecting…"
+        case .searching: return "searching for ring"
+        case .connecting: return "connecting"
         case .connected:
             let battery = ring.battery.map { " · \($0)%" } ?? ""
-            return "Ring connected\(battery)"
+            return "ring connected\(battery)"
         }
     }
 
     private func correctionButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.title3)
-                .frame(width: 56, height: 56)
-                .overlay(Circle().stroke(Color(white: 0.25)))
+                .font(.system(size: 16, weight: .ultraLight))
+                .frame(width: 48, height: 48)
+                .overlay(Circle().stroke(Theme.faint))
         }
-        .foregroundStyle(Color(white: 0.5))
+        .foregroundStyle(Theme.dim)
     }
 }
