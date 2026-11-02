@@ -44,6 +44,9 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var ringTotal: Int?
     /// Bumped on every triple tap on the ring; the UI starts or ends a meditation.
     @Published private(set) var tripleTaps = 0
+    /// Diagnostics: seconds between the latest ring taps, newest first.
+    @Published private(set) var recentTapGaps: [TimeInterval] = []
+    private var lastRingTapAt: TimeInterval?
 
     var source: Source {
         didSet {
@@ -229,7 +232,12 @@ final class RingManager: NSObject, ObservableObject {
             guard source == .ring else { return }
             for _ in 0..<tasbih.taps(forRingTotal: total) {
                 onTap()
-                if tripleTap.tap(at: ProcessInfo.processInfo.systemUptime) {
+                let now = ProcessInfo.processInfo.systemUptime
+                if let last = lastRingTapAt {
+                    recentTapGaps = Array(([now - last] + recentTapGaps).prefix(6))
+                }
+                lastRingTapAt = now
+                if tripleTap.tap(at: now) {
                     onTripleTap()
                     tripleTaps += 1
                 }

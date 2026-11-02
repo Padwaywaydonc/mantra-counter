@@ -2,11 +2,12 @@ import Foundation
 
 /// Spots three quick ring taps, the gesture that starts or ends a meditation.
 ///
-/// Measured on the ring in tasbih mode: mantra pace is about 1 tap per second,
-/// three deliberate quick taps take about 0.65 s.
+/// Measured on the ring in tasbih mode: mantra pace is about 1 tap per second
+/// (3 taps ≈ 2 s), three deliberate quick taps take 0.65 s on a PC. On iPhone the
+/// reports arrive with some delay, so the window is 1.2 s.
 struct TripleTapDetector {
     static let taps = 3
-    var window: TimeInterval = 0.8
+    var window: TimeInterval = 1.2
 
     private var recent: [TimeInterval] = []
 

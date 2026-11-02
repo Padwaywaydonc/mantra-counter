@@ -52,6 +52,9 @@ struct SettingsView: View {
             }
 
             Section {
+                LabeledContent("Triple taps seen", value: "\(ring.tripleTaps)")
+                LabeledContent("Last tap gaps (s)",
+                               value: ring.recentTapGaps.map { String(format: "%.2f", $0) }.joined(separator: " · "))
                 LabeledContent("Readings per second", value: "\(ring.readingsPerSecond)")
                 if ring.isRecording {
                     Label("Recording… tap now", systemImage: "record.circle").foregroundStyle(.red)

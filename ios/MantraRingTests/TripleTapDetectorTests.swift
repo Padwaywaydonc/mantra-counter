@@ -25,4 +25,8 @@ final class TripleTapDetectorTests: XCTestCase {
         // Six quick taps are two triple taps, not four.
         XCTAssertEqual(run([0, 0.2, 0.4, 0.6, 0.8, 1.0]).filter { $0 }.count, 2)
     }
+
+    func testSlightlySlowerTripleTapStillTriggers() {
+        XCTAssertEqual(run([10.0, 10.5, 11.1]), [false, false, true])
+    }
 }
