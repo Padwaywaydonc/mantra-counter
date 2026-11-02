@@ -20,8 +20,10 @@ final class RingManager: NSObject, ObservableObject {
     private static let namePrefix = "R11C"
     private static let restoreID = "MantraRingCentral"
     private static let savedRingKey = "ringIdentifier"
-    /// Requests kept in flight, so one lost reply doesn't stall the loop.
-    private static let requestsInFlight = 2
+    /// Requests kept in flight: more keeps the radio busy so the ring returns fresh
+    /// readings more often (2 gave ~9 fresh/s on iPhone vs 12–15 on a PC), and one
+    /// lost reply never stalls the loop.
+    private static let requestsInFlight = 4
     private static let stallTimeout: TimeInterval = 1.0
 
     @Published private(set) var state: State = .searching
