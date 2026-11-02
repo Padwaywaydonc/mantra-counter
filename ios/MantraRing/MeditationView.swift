@@ -98,7 +98,7 @@ struct MeditationView: View {
             .onChange(of: timer.isFinished) { _, finished in
                 guard finished, !announcedEnd else { return }
                 announcedEnd = true
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Chime.play()
             }
         }
     }

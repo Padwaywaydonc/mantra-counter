@@ -57,7 +57,7 @@ final class MeditationTimer: ObservableObject {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "Meditation complete"
-            content.sound = .default
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.soundFile))
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
         }
