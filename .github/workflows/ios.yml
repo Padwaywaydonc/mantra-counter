@@ -27,6 +27,25 @@ jobs:
           xcodebuild test -project MantraRing.xcodeproj -scheme MantraRing \
             -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO
 
+      - name: Screenshot in simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          xcodebuild build -project MantraRing.xcodeproj -scheme MantraRing \
+            -destination "id=$SIM_ID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID"
+          xcrun simctl install "$SIM_ID" simbuild/Build/Products/Debug-iphonesimulator/MantraRing.app
+          xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo
+          sleep 6
+          mkdir -p screenshots
+          xcrun simctl io "$SIM_ID" screenshot screenshots/counter.png
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: ios/screenshots
+
       - name: Build unsigned app
         run: |
           xcodebuild build -project MantraRing.xcodeproj -scheme MantraRing \

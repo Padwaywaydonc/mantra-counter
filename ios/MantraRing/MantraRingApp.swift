@@ -10,6 +10,10 @@ struct MantraRingApp: App {
 
     init() {
         let store = CounterStore()
+        // CI screenshots: show a count part-way through the third mala.
+        if CommandLine.arguments.contains("-screenshotDemo"), store.todayCount == 0 {
+            (0..<230).forEach { _ in store.increment() }
+        }
         let saved = UserDefaults.standard.double(forKey: Self.thresholdKey)
         let threshold = saved > 0 ? saved : TapDetector.defaultThreshold
         let haptic = UIImpactFeedbackGenerator(style: .light)
