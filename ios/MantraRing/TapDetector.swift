@@ -68,13 +68,15 @@ struct TapDetector {
         guard time - start >= settleTime else { return tapped }
 
         let jump = reading.distance(to: last)
-        var current = movement
-        if jump > threshold {
-            current = current ?? Movement(start: time, end: time, peakJump: 0, peakAcceleration: 0)
-            current?.end = time
-            current?.peakJump = max(current?.peakJump ?? 0, jump)
+        if jump > threshold, movement == nil {
+            movement = Movement(start: time, end: time, peakJump: 0, peakAcceleration: 0)
         }
-        current?.peakAcceleration = max(current?.peakAcceleration ?? 0, reading.magnitude)
+        guard var current = movement else { return tapped }
+        if jump > threshold {
+            current.end = time
+            current.peakJump = max(current.peakJump, jump)
+        }
+        current.peakAcceleration = max(current.peakAcceleration, reading.magnitude)
         movement = current
         return tapped
     }
