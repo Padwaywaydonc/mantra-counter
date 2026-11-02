@@ -76,7 +76,7 @@ final class TapDetectorTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "csv"))
         var detector = TapDetector()
         var count = 0
-        for line in try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst() {
+        for line in try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline).dropFirst() {
             let f = line.split(separator: ",").compactMap { Double($0) }
             guard f.count == 4 else { continue }
             if detector.feed(Vector3(x: Int(f[1]), y: Int(f[2]), z: Int(f[3])), at: f[0]) { count += 1 }
