@@ -51,7 +51,7 @@ struct CounterView: View {
         }
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.8) { meditating = true }
-        .fullScreenCover(isPresented: $meditating) { MeditationView() }
+        .fullScreenCover(isPresented: $meditating) { MeditationView().environmentObject(store) }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink { HistoryView() } label: { Image(systemName: "calendar") }

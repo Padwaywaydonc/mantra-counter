@@ -30,6 +30,9 @@ final class RingManager: NSObject, ObservableObject {
     /// Diagnostics: fresh accelerometer readings per second, and the latest judged movements.
     @Published private(set) var readingsPerSecond = 0
     @Published private(set) var recentMovements: [TapDetector.Movement] = []
+    /// Raw recording for tuning: every reading as "seconds,x,y,z".
+    @Published private(set) var isRecording = false
+    @Published private(set) var recordingURL: URL?
 
     var threshold: Double {
         get { detector.threshold }
@@ -47,6 +50,8 @@ final class RingManager: NSObject, ObservableObject {
     private var lastReading: Vector3?
     private var freshReadings = 0
     private var rateWindowStart = Date()
+    private var recordedLines: [String] = []
+    private var recordingStart = Date()
     private var searchRetry: Timer?
 
     init(threshold: Double, onTap: @escaping () -> Void) {
@@ -55,6 +60,28 @@ final class RingManager: NSObject, ObservableObject {
         detector.threshold = threshold
         central = CBCentralManager(delegate: self, queue: nil,
                                    options: [CBCentralManagerOptionRestoreIdentifierKey: Self.restoreID])
+    }
+
+    /// Records every reading for `seconds`, then offers the file in `recordingURL`.
+    func record(seconds: TimeInterval = 30) {
+        recordedLines = ["t,x,y,z"]
+        recordingStart = Date()
+        recordingURL = nil
+        isRecording = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.finishRecording() }
+    }
+
+    private func finishRecording() {
+        isRecording = false
+        let stamp = ISO8601DateFormatter().string(from: recordingStart).replacingOccurrences(of: ":", with: "-")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ring-\(stamp).csv")
+        do {
+            try recordedLines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+            recordingURL = url
+        } catch {
+            recordingURL = nil
+        }
+        recordedLines = []
     }
 
     /// Drops the remembered ring and searches again.
@@ -171,6 +198,10 @@ final class RingManager: NSObject, ObservableObject {
             lastReplyAt = Date()
             requestReading()
             countRate(reading)
+            if isRecording {
+                recordedLines.append(String(format: "%.3f,%d,%d,%d", Date().timeIntervalSince(recordingStart),
+                                            reading.x, reading.y, reading.z))
+            }
             if let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
                 recentMovements = Array(([movement] + recentMovements).prefix(10))
                 if movement.verdict == .tap { onTap() }

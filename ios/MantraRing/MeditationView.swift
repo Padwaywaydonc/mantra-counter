@@ -5,6 +5,8 @@ import UIKit
 /// Pick a duration, then an ensō closes as the time passes.
 struct MeditationView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: CounterStore
+    @State private var countAtStart = 0
     @StateObject private var timer = MeditationTimer()
     @AppStorage(MeditationTimer.minutesKey) private var minutes = 10
     @State private var announcedEnd = false
@@ -39,6 +41,7 @@ struct MeditationView: View {
             Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
             Button("Begin") {
                 announcedEnd = false
+                countAtStart = store.todayCount
                 timer.start(minutes: minutes)
             }
             .font(Theme.zen(22, weight: .light))
@@ -59,12 +62,22 @@ struct MeditationView: View {
                         .stroke(Theme.ink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: timer.progress())
-                    Text(MeditationTimer.format(timer.remaining()))
-                        .font(Theme.zen(64))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.ink)
+                    VStack(spacing: 6) {
+                        Text(MeditationTimer.format(timer.remaining()))
+                            .font(Theme.zen(64))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.ink)
+                        Text("time left")
+                            .font(Theme.zen(13, weight: .light))
+                            .foregroundStyle(Theme.dim)
+                    }
                 }
                 .frame(width: 260, height: 260)
+
+                HStack(spacing: 48) {
+                    stat(max(0, store.todayCount - countAtStart), "this session")
+                    stat(store.todayCount, "today")
+                }
 
                 Button(timer.isFinished ? "Done" : "End") {
                     timer.stop()
@@ -78,6 +91,13 @@ struct MeditationView: View {
                 announcedEnd = true
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
+        }
+    }
+
+    private func stat(_ value: Int, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text("\(value)").font(Theme.zen(30, weight: .light)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(label).font(Theme.zen(13, weight: .light)).foregroundStyle(Theme.dim)
         }
     }
 }

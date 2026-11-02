@@ -33,6 +33,15 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Readings per second", value: "\(ring.readingsPerSecond)")
+                if ring.isRecording {
+                    Label("Recording… tap now", systemImage: "record.circle").foregroundStyle(.red)
+                } else {
+                    Button("Record 30 seconds") { ring.record() }
+                        .disabled(ring.state != .connected)
+                }
+                if let url = ring.recordingURL, !ring.isRecording {
+                    ShareLink("Share recording", item: url)
+                }
                 ForEach(ring.recentMovements, id: \.start) { movement in
                     HStack {
                         Text(movement.verdict?.rawValue ?? "–")
