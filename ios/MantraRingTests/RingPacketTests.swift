@@ -49,8 +49,8 @@ final class RingPacketTests: XCTestCase {
 
     func testRingCounterSwitchMatchesQRing() {
         XCTAssertEqual(RingPacket.make(RingPacket.ringCounterOn),
-                       data("3b 02 02 03 01 00 00 00 00 00 00 00 00 00 00 45"))
+                       data("3b 02 02 03 01 00 00 00 00 00 00 00 00 00 00 43"))
         XCTAssertEqual(RingPacket.make(RingPacket.ringCounterOff),
-                       data("3b 02 02 00 01 00 00 00 00 00 00 00 00 00 00 42"))
+                       data("3b 02 02 00 01 00 00 00 00 00 00 00 00 00 00 40"))
     }
 }
