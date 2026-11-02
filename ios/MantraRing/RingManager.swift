@@ -3,8 +3,9 @@ import Foundation
 
 /// Connects to the Colmi ring and turns it into tap events, from one of two sources:
 ///
-/// - `.ring` (default): the ring's built-in tasbih counter. With tasbih on (set once
-///   in QRing), the ring reports its running total (`73 25`) on every tap — exact.
+/// - `.ring` (default): the ring's built-in counter (QRing calls it tasbih). We switch
+///   it on when connecting; the ring then reports its running total (`73 25`) on
+///   every tap — exact.
 /// - `.motion`: fallback without tasbih. We ask for one accelerometer reading (`A1 03`)
 ///   at a time and detect taps from motion (~9 of 10). The next request is sent as
 ///   soon as a reply arrives, which keeps the loop running in the background.
@@ -176,6 +177,7 @@ final class RingManager: NSObject, ObservableObject {
         send(RingPacket.stopRawStream)
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
+        send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
         if source == .motion { startPolling() }
     }
 

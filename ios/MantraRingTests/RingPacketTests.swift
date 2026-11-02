@@ -46,4 +46,11 @@ final class RingPacketTests: XCTestCase {
     func testTasbihReportIsNotAccelerometer() {
         XCTAssertNil(RingPacket.accelerometer(from: data("73 25 00 00 00 1f 00 1f 00 00 00 00 00 00 00 d6")))
     }
+
+    func testRingCounterSwitchMatchesQRing() {
+        XCTAssertEqual(RingPacket.make(RingPacket.ringCounterOn),
+                       data("3b 02 02 03 01 00 00 00 00 00 00 00 00 00 00 45"))
+        XCTAssertEqual(RingPacket.make(RingPacket.ringCounterOff),
+                       data("3b 02 02 00 01 00 00 00 00 00 00 00 00 00 00 42"))
+    }
 }

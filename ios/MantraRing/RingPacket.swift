@@ -23,6 +23,10 @@ enum RingPacket {
     static let accelerometerReading: [UInt8] = [0xA1, 0x03]
     static let stopRawStream: [UInt8] = [0xA1, 0x02]
     static let cameraModeOff: [UInt8] = [0x02, 0x06]
+    /// The ring's own counting mode (QRing calls it tasbih): every tap is counted on
+    /// the ring and reported as `73 25`. Same bytes as QRing's "Daily Tasbih" switch.
+    static let ringCounterOn: [UInt8] = [0x3B, 0x02, 0x02, 0x03, 0x01]
+    static let ringCounterOff: [UInt8] = [0x3B, 0x02, 0x02, 0x00, 0x01]
 
     static func make(_ bytes: [UInt8]) -> Data {
         var body = Array(bytes.prefix(length - 1))

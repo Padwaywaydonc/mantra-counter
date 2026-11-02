@@ -9,7 +9,7 @@ struct SettingsView: View {
         Form {
             Section {
                 Picker("Count from", selection: $source) {
-                    Text("Ring tasbih").tag(RingManager.Source.ring)
+                    Text("Ring counter").tag(RingManager.Source.ring)
                     Text("Motion").tag(RingManager.Source.motion)
                 }
                 .pickerStyle(.segmented)
@@ -20,7 +20,7 @@ struct SettingsView: View {
                 Text("Counting")
             } footer: {
                 Text(source == .ring
-                     ? "Exact: the ring counts every tap itself. Switch tasbih on once in the QRing app, then close QRing."
+                     ? "Exact: the ring counts every tap itself and shows the number on its screen. Close QRing if it is open — the ring takes one app at a time."
                      : "Fallback without tasbih: taps are guessed from motion and some soft taps are missed.")
             }
 

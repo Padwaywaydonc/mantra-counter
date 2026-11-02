@@ -5,13 +5,17 @@ Same idea as the Forerunner app: one big number per day, 365 days of history.
 
 ## How counting works
 
-The ring sends no tap event, so the app asks it for one accelerometer reading
-at a time (`A1 03`) and judges each movement once it ends: a tap is short
-(under 0.5 s) and keeps total acceleration near 1 g; waving the hand lasts
-longer and swings to 3–4 g, so it is ignored. On recordings of the real ring
-this counts 14 of 15 and 18 of 20 taps, and 1 false count in 35 s of waving
-(see `MantraRingTests/Recordings`). The −1 / +1 buttons fix the rest.
-Sensitivity is adjustable in Settings (default 45; lower = softer taps).
+On connect the app switches on the ring's own counting mode (the bytes QRing's
+"Daily Tasbih" switch sends: `3B 02 02 03 01`). The ring then counts every tap
+itself, shows the number on its screen, and reports its running total (`73 25`)
+on each tap — so the app's count is exact. No QRing needed.
+
+Three quick taps on the ring (within 1.2 s) start or end a meditation; those
+taps are taken back off the count.
+
+Fallback (Settings → Count from → Motion): taps are guessed from the ring's
+accelerometer (`A1 03`), about 9 in 10. Recordings of the real ring are
+regression tests in `MantraRingTests/Recordings`.
 
 Close the QRing app first: the ring accepts only one connection at a time.
 
