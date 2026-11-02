@@ -4,6 +4,7 @@ import UIKit
 @main
 struct MantraRingApp: App {
     static let thresholdKey = "tapThreshold"
+    static let sourceKey = "countingSource"
 
     @StateObject private var store: CounterStore
     @StateObject private var ring: RingManager
@@ -18,7 +19,9 @@ struct MantraRingApp: App {
         let threshold = saved > 0 ? saved : TapDetector.defaultThreshold
         let haptic = UIImpactFeedbackGenerator(style: .light)
         _store = StateObject(wrappedValue: store)
-        _ring = StateObject(wrappedValue: RingManager(threshold: threshold) {
+        let source = UserDefaults.standard.string(forKey: Self.sourceKey)
+            .flatMap(RingManager.Source.init(rawValue:)) ?? .ring
+        _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold) {
             store.increment()
             haptic.impactOccurred()
         })

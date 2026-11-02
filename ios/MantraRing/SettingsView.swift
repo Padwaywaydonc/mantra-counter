@@ -3,9 +3,28 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var ring: RingManager
     @AppStorage(MantraRingApp.thresholdKey) private var threshold = TapDetector.defaultThreshold
+    @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
 
     var body: some View {
         Form {
+            Section {
+                Picker("Count from", selection: $source) {
+                    Text("Ring tasbih").tag(RingManager.Source.ring)
+                    Text("Motion").tag(RingManager.Source.motion)
+                }
+                .pickerStyle(.segmented)
+                if source == .ring {
+                    LabeledContent("Ring total", value: ring.ringTotal.map(String.init) ?? "tap the ring")
+                }
+            } header: {
+                Text("Counting")
+            } footer: {
+                Text(source == .ring
+                     ? "Exact: the ring counts every tap itself. Switch tasbih on once in the QRing app, then close QRing."
+                     : "Fallback without tasbih: taps are guessed from motion and some soft taps are missed.")
+            }
+
+            if source == .motion {
             Section {
                 VStack(alignment: .leading) {
                     Slider(value: $threshold, in: 25...90, step: 5)
@@ -24,6 +43,7 @@ struct SettingsView: View {
             } footer: {
                 Text("Lower counts softer taps but may count hand movement. Default \(Int(TapDetector.defaultThreshold)).")
             }
+            }
 
             Section("Ring") {
                 LabeledContent("Name", value: ring.ringName ?? "–")
@@ -37,7 +57,7 @@ struct SettingsView: View {
                     Label("Recording… tap now", systemImage: "record.circle").foregroundStyle(.red)
                 } else {
                     Button("Record 30 seconds") { ring.record() }
-                        .disabled(ring.state != .connected)
+                        .disabled(ring.state != .connected || source != .motion)
                 }
                 if let url = ring.recordingURL, !ring.isRecording {
                     ShareLink("Share recording", item: url)
@@ -63,5 +83,6 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .onChange(of: threshold) { _, value in ring.threshold = value }
+        .onChange(of: source) { _, value in ring.source = value }
     }
 }

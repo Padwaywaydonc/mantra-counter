@@ -42,6 +42,13 @@ enum RingPacket {
         return Vector3(x: int12(b[6], b[7]), y: int12(b[2], b[3]), z: int12(b[4], b[5]))
     }
 
+    /// Parses the ring's tasbih report `73 25`: bytes 2–5 = running total, big-endian.
+    static func tasbihTotal(from data: Data) -> Int? {
+        let b = [UInt8](data)
+        guard isValid(data), b[0] == 0x73, b[1] == 0x25 else { return nil }
+        return b[2...5].reduce(0) { $0 << 8 | Int($1) }
+    }
+
     /// Parses a `03` reply into a battery percentage.
     static func batteryLevel(from data: Data) -> Int? {
         let b = [UInt8](data)

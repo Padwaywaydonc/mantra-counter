@@ -1,12 +1,18 @@
 import CoreBluetooth
 import Foundation
 
-/// Connects to the Colmi ring and turns its accelerometer into tap events.
+/// Connects to the Colmi ring and turns it into tap events, from one of two sources:
 ///
-/// The ring has no tap event, so we ask for one reading (`A1 03`) at a time and
-/// send the next request as soon as a reply arrives. Driving the loop from replies
-/// (not a timer) keeps it running while the app is in the background.
+/// - `.ring` (default): the ring's built-in tasbih counter. With tasbih on (set once
+///   in QRing), the ring reports its running total (`73 25`) on every tap — exact.
+/// - `.motion`: fallback without tasbih. We ask for one accelerometer reading (`A1 03`)
+///   at a time and detect taps from motion (~9 of 10). The next request is sent as
+///   soon as a reply arrives, which keeps the loop running in the background.
 final class RingManager: NSObject, ObservableObject {
+    enum Source: String, CaseIterable {
+        case ring, motion
+    }
+
     enum State: Equatable {
         case bluetoothOff, unauthorized, searching, connecting, connected
     }
@@ -34,6 +40,16 @@ final class RingManager: NSObject, ObservableObject {
     /// Raw recording for tuning: every reading as "seconds,x,y,z".
     @Published private(set) var isRecording = false
     @Published private(set) var recordingURL: URL?
+    /// Last running total the ring's tasbih counter reported.
+    @Published private(set) var ringTotal: Int?
+
+    var source: Source {
+        didSet {
+            guard source != oldValue, state == .connected else { return }
+            stopPolling(keepConnection: true)
+            startSession()
+        }
+    }
 
     var threshold: Double {
         get { detector.threshold }
@@ -45,6 +61,7 @@ final class RingManager: NSObject, ObservableObject {
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
     private var detector = TapDetector()
+    private var tasbih = TasbihCounter()
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
@@ -55,7 +72,8 @@ final class RingManager: NSObject, ObservableObject {
     private var recordingStart = Date()
     private var searchRetry: Timer?
 
-    init(threshold: Double, onTap: @escaping () -> Void) {
+    init(source: Source, threshold: Double, onTap: @escaping () -> Void) {
+        self.source = source
         self.onTap = onTap
         super.init()
         detector.threshold = threshold
@@ -144,11 +162,16 @@ final class RingManager: NSObject, ObservableObject {
 
     // MARK: - Polling
 
-    private func startPolling() {
+    private func startSession() {
         detector.reset()
+        tasbih.reset()
         send(RingPacket.stopRawStream)
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
+        if source == .motion { startPolling() }
+    }
+
+    private func startPolling() {
         for _ in 0..<Self.requestsInFlight { requestReading() }
         lastReplyAt = Date()
         watchdog?.invalidate()
@@ -157,15 +180,16 @@ final class RingManager: NSObject, ObservableObject {
         }
     }
 
-    private func stopPolling() {
+    private func stopPolling(keepConnection: Bool = false) {
         watchdog?.invalidate()
         watchdog = nil
         pendingWrites.removeAll()
-        writeChar = nil
+        if !keepConnection { writeChar = nil }
     }
 
     private func restartIfStalled() {
-        guard state == .connected, Date().timeIntervalSince(lastReplyAt) > Self.stallTimeout else { return }
+        guard state == .connected, source == .motion,
+              Date().timeIntervalSince(lastReplyAt) > Self.stallTimeout else { return }
         lastReplyAt = Date()
         for _ in 0..<Self.requestsInFlight { requestReading() }
     }
@@ -195,7 +219,11 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private func handle(_ data: Data) {
-        if let reading = RingPacket.accelerometer(from: data) {
+        if let total = RingPacket.tasbihTotal(from: data) {
+            ringTotal = total
+            guard source == .ring else { return }
+            for _ in 0..<tasbih.taps(forRingTotal: total) { onTap() }
+        } else if source == .motion, let reading = RingPacket.accelerometer(from: data) {
             lastReplyAt = Date()
             requestReading()
             countRate(reading)
@@ -288,7 +316,7 @@ extension RingManager: CBPeripheralDelegate {
                     error: Error?) {
         guard characteristic.uuid == UUIDs.notify, characteristic.isNotifying, writeChar != nil else { return }
         state = .connected
-        startPolling()
+        startSession()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

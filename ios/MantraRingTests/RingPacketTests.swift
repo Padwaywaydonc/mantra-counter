@@ -37,4 +37,13 @@ final class RingPacketTests: XCTestCase {
         XCTAssertNil(RingPacket.accelerometer(from: error))
         XCTAssertNil(RingPacket.batteryLevel(from: error))
     }
+
+    func testParsesTasbihReportCapturedFromRing() {
+        XCTAssertEqual(RingPacket.tasbihTotal(from: data("73 25 00 00 00 1f 00 1f 00 00 00 00 00 00 00 d6")), 31)
+        XCTAssertEqual(RingPacket.tasbihTotal(from: data("73 25 00 00 00 3a 00 3a 00 00 00 00 00 00 00 0c")), 58)
+    }
+
+    func testTasbihReportIsNotAccelerometer() {
+        XCTAssertNil(RingPacket.accelerometer(from: data("73 25 00 00 00 1f 00 1f 00 00 00 00 00 00 00 d6")))
+    }
 }
