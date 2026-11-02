@@ -6,10 +6,12 @@ Same idea as the Forerunner app: one big number per day, 365 days of history.
 ## How counting works
 
 The ring sends no tap event, so the app asks it for one accelerometer reading
-at a time (`A1 03`) and counts sudden jumps between readings as taps.
-That catches roughly 85–90% of normal thumb taps and nearly all firm ones;
-the −1 / +1 buttons fix the rest. Sensitivity is adjustable in Settings
-(default 45; lower = softer taps, more false counts).
+at a time (`A1 03`) and judges each movement once it ends: a tap is short
+(under 0.5 s) and keeps total acceleration near 1 g; waving the hand lasts
+longer and swings to 3–4 g, so it is ignored. On recordings of the real ring
+this counts 14 of 15 and 18 of 20 taps, and 1 false count in 35 s of waving
+(see `MantraRingTests/Recordings`). The −1 / +1 buttons fix the rest.
+Sensitivity is adjustable in Settings (default 45; lower = softer taps).
 
 Close the QRing app first: the ring accepts only one connection at a time.
 

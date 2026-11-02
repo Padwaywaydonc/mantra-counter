@@ -10,6 +10,8 @@ struct Vector3: Equatable {
         let dx = Double(x - other.x), dy = Double(y - other.y), dz = Double(z - other.z)
         return (dx * dx + dy * dy + dz * dz).squareRoot()
     }
+
+    var magnitude: Double { distance(to: Vector3(x: 0, y: 0, z: 0)) }
 }
 
 /// The ring's 16-byte command format: byte 0 = command, bytes 1–14 = payload,
