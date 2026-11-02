@@ -41,6 +41,7 @@ final class RingManager: NSObject, ObservableObject {
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
+    private var searchRetry: Timer?
 
     init(threshold: Double, onTap: @escaping () -> Void) {
         self.onTap = onTap
@@ -62,13 +63,31 @@ final class RingManager: NSObject, ObservableObject {
 
     private func startSearch() {
         guard central.state == .poweredOn else { return }
-        if let saved = savedRing() {
+        if let saved = savedRing() ?? alreadyConnectedRing() {
+            remember(saved)
             connect(saved)
             return
         }
         state = .searching
         // The ring advertises only its name, not its service UUID.
         central.scanForPeripherals(withServices: nil)
+        searchRetry?.invalidate()
+        searchRetry = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self, self.state == .searching, let ring = self.alreadyConnectedRing() else { return }
+            self.remember(ring)
+            self.connect(ring)
+        }
+    }
+
+    /// A ring paired in iOS Settings (e.g. by QRing) stays connected to the phone
+    /// and stops advertising, so scanning never finds it.
+    private func alreadyConnectedRing() -> CBPeripheral? {
+        central.retrieveConnectedPeripherals(withServices: [UUIDs.service])
+            .first { ($0.name ?? "").hasPrefix(Self.namePrefix) }
+    }
+
+    private func remember(_ peripheral: CBPeripheral) {
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedRingKey)
     }
 
     private func savedRing() -> CBPeripheral? {
@@ -79,6 +98,8 @@ final class RingManager: NSObject, ObservableObject {
 
     private func connect(_ peripheral: CBPeripheral) {
         central.stopScan()
+        searchRetry?.invalidate()
+        searchRetry = nil
         ring = peripheral
         ringName = peripheral.name
         peripheral.delegate = self
@@ -173,7 +194,7 @@ extension RingManager: CBCentralManagerDelegate {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? ""
         guard name.hasPrefix(Self.namePrefix) else { return }
-        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedRingKey)
+        remember(peripheral)
         connect(peripheral)
     }
 
