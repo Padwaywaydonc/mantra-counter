@@ -25,7 +25,13 @@ jobs:
           SIM_ID=$(xcrun simctl list devices available -j \
             | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
           xcodebuild test -project MantraRing.xcodeproj -scheme MantraRing \
-            -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO
+            -destination "id=$SIM_ID" -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+
+      - name: Export test screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
 
       - name: Screenshot in simulator
         run: |
@@ -42,6 +48,7 @@ jobs:
           xcrun simctl io "$SIM_ID" screenshot screenshots/counter.png
 
       - uses: actions/upload-artifact@v5
+        if: always()
         with:
           name: screenshots
           path: ios/screenshots

@@ -30,10 +30,16 @@ targets:
     sources: [MantraRingTests]
     dependencies:
       - target: MantraRing
+  MantraRingUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [MantraRingUITests]
+    dependencies:
+      - target: MantraRing
 schemes:
   MantraRing:
     build:
       targets:
         MantraRing: all
     test:
-      targets: [MantraRingTests]
+      targets: [MantraRingTests, MantraRingUITests]
