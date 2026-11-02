@@ -27,6 +27,9 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var state: State = .searching
     @Published private(set) var ringName: String?
     @Published private(set) var battery: Int?
+    /// Diagnostics: fresh accelerometer readings per second, and the latest judged movements.
+    @Published private(set) var readingsPerSecond = 0
+    @Published private(set) var recentMovements: [TapDetector.Movement] = []
 
     var threshold: Double {
         get { detector.threshold }
@@ -41,6 +44,9 @@ final class RingManager: NSObject, ObservableObject {
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
+    private var lastReading: Vector3?
+    private var freshReadings = 0
+    private var rateWindowStart = Date()
     private var searchRetry: Timer?
 
     init(threshold: Double, onTap: @escaping () -> Void) {
@@ -138,6 +144,16 @@ final class RingManager: NSObject, ObservableObject {
 
     private func requestReading() { send(RingPacket.accelerometerReading) }
 
+    private func countRate(_ reading: Vector3) {
+        if reading != lastReading { freshReadings += 1 }
+        lastReading = reading
+        let elapsed = Date().timeIntervalSince(rateWindowStart)
+        guard elapsed >= 2 else { return }
+        readingsPerSecond = Int((Double(freshReadings) / elapsed).rounded())
+        freshReadings = 0
+        rateWindowStart = Date()
+    }
+
     private func send(_ command: [UInt8]) {
         pendingWrites.append(RingPacket.make(command))
         flushWrites()
@@ -154,7 +170,11 @@ final class RingManager: NSObject, ObservableObject {
         if let reading = RingPacket.accelerometer(from: data) {
             lastReplyAt = Date()
             requestReading()
-            if detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) { onTap() }
+            countRate(reading)
+            if let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
+                recentMovements = Array(([movement] + recentMovements).prefix(10))
+                if movement.verdict == .tap { onTap() }
+            }
         } else if let level = RingPacket.batteryLevel(from: data) {
             battery = level
         }

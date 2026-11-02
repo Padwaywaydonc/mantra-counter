@@ -8,7 +8,7 @@ final class TapDetectorTests: XCTestCase {
     /// Feeds readings 70 ms apart (about the ring's rate) and returns how many taps came out.
     private func taps(_ readings: [Vector3], detector: inout TapDetector, from start: TimeInterval = 3) -> Int {
         var count = 0
-        for (i, reading) in readings.enumerated() where detector.feed(reading, at: start + Double(i) * 0.07) {
+        for (i, reading) in readings.enumerated() where detector.feed(reading, at: start + Double(i) * 0.07)?.verdict == .tap {
             count += 1
         }
         return count
@@ -31,9 +31,9 @@ final class TapDetectorTests: XCTestCase {
 
     func testTapIsReportedOnlyAfterMovementEnds() {
         var detector = settled()
-        XCTAssertFalse(detector.feed(jolt(100), at: 3.0))
-        XCTAssertFalse(detector.feed(rest, at: 3.1))
-        XCTAssertTrue(detector.feed(rest, at: 3.6))
+        XCTAssertNil(detector.feed(jolt(100), at: 3.0))
+        XCTAssertNil(detector.feed(rest, at: 3.1))
+        XCTAssertEqual(detector.feed(rest, at: 3.6)?.verdict, .tap)
     }
 
     func testSmallJoltIsIgnored() {
@@ -64,6 +64,21 @@ final class TapDetectorTests: XCTestCase {
         XCTAssertEqual(taps(doubleTap, detector: &detector), 1)
     }
 
+    func testVerdictExplainsRejection() {
+        var detector = settled()
+        _ = detector.feed(Vector3(x: 0, y: 0, z: 1_400), at: 3.0)
+        _ = detector.feed(rest, at: 3.1)
+        XCTAssertEqual(detector.feed(rest, at: 3.6)?.verdict, .tooStrong)
+    }
+
+    func testSensitiveThresholdDoesNotStretchTapWithTremor() {
+        var detector = settled()
+        detector.threshold = 25
+        // Tremor of ~30 after the tap must not keep the movement going.
+        let tremor = (0..<10).map { Vector3(x: $0 % 2 == 0 ? 30 : 0, y: 0, z: 512) }
+        XCTAssertEqual(taps([jolt(100), rest] + tremor + still, detector: &detector), 1)
+    }
+
     func testThresholdIsAdjustable() {
         var detector = settled()
         detector.threshold = 150
@@ -79,7 +94,7 @@ final class TapDetectorTests: XCTestCase {
         for line in try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline).dropFirst() {
             let f = line.split(separator: ",").compactMap { Double($0) }
             guard f.count == 4 else { continue }
-            if detector.feed(Vector3(x: Int(f[1]), y: Int(f[2]), z: Int(f[3])), at: f[0]) { count += 1 }
+            if detector.feed(Vector3(x: Int(f[1]), y: Int(f[2]), z: Int(f[3])), at: f[0])?.verdict == .tap { count += 1 }
         }
         return count
     }
