@@ -1,0 +1,40 @@
+import XCTest
+@testable import MantraRing
+
+final class RingPacketTests: XCTestCase {
+    private func data(_ hex: String) -> Data {
+        Data(hex.split(separator: " ").map { UInt8($0, radix: 16)! })
+    }
+
+    func testBatteryRequestMatchesWhatTheRingAccepted() {
+        XCTAssertEqual(RingPacket.make(RingPacket.battery),
+                       data("03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03"))
+    }
+
+    func testAccelerometerRequestChecksum() {
+        XCTAssertEqual(RingPacket.make(RingPacket.accelerometerReading),
+                       data("a1 03 00 00 00 00 00 00 00 00 00 00 00 00 00 a4"))
+    }
+
+    func testParsesBatteryReplyCapturedFromRing() {
+        XCTAssertEqual(RingPacket.batteryLevel(from: data("03 64 00 00 00 00 00 00 00 00 00 00 00 00 00 67")), 100)
+    }
+
+    func testParsesAccelerometerReplyCapturedFromRing() {
+        let reading = RingPacket.accelerometer(from: data("a1 03 fc c0 10 6c e3 dc 00 00 00 00 00 00 00 9b"))
+        XCTAssertEqual(reading, Vector3(x: -452, y: -64, z: 268))
+        // At rest the magnitude is about 1 g = 512 units.
+        let magnitude = reading!.distance(to: Vector3(x: 0, y: 0, z: 0))
+        XCTAssertEqual(magnitude, 512, accuracy: 30)
+    }
+
+    func testRejectsBadChecksum() {
+        XCTAssertNil(RingPacket.accelerometer(from: data("a1 03 fc c0 10 6c e3 dc 00 00 00 00 00 00 00 00")))
+    }
+
+    func testRejectsUnsupportedCommandReply() {
+        let error = data("9c ee 00 00 00 00 00 00 00 00 00 00 00 00 00 8a")
+        XCTAssertNil(RingPacket.accelerometer(from: error))
+        XCTAssertNil(RingPacket.batteryLevel(from: error))
+    }
+}
