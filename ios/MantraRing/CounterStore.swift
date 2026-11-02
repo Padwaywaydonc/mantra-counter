@@ -37,7 +37,10 @@ final class CounterStore: ObservableObject {
 
     func increment() { setToday(todayCount + 1) }
 
-    func decrement() { setToday(max(0, todayCount - 1)) }
+    func decrement() { remove(1) }
+
+    /// Takes back taps that were a gesture, not mantras.
+    func remove(_ taps: Int) { setToday(max(0, todayCount - taps)) }
 
     private var todayKey: String {
         let parts = calendar.dateComponents([.year, .month, .day], from: now())

@@ -42,6 +42,8 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var recordingURL: URL?
     /// Last running total the ring's tasbih counter reported.
     @Published private(set) var ringTotal: Int?
+    /// Bumped on every triple tap on the ring; the UI starts or ends a meditation.
+    @Published private(set) var tripleTaps = 0
 
     var source: Source {
         didSet {
@@ -57,11 +59,13 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private let onTap: () -> Void
+    private let onTripleTap: () -> Void
     private var central: CBCentralManager!
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
     private var detector = TapDetector()
     private var tasbih = TasbihCounter()
+    private var tripleTap = TripleTapDetector()
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
@@ -72,9 +76,10 @@ final class RingManager: NSObject, ObservableObject {
     private var recordingStart = Date()
     private var searchRetry: Timer?
 
-    init(source: Source, threshold: Double, onTap: @escaping () -> Void) {
+    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onTripleTap: @escaping () -> Void) {
         self.source = source
         self.onTap = onTap
+        self.onTripleTap = onTripleTap
         super.init()
         detector.threshold = threshold
         central = CBCentralManager(delegate: self, queue: nil,
@@ -222,7 +227,13 @@ final class RingManager: NSObject, ObservableObject {
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
             guard source == .ring else { return }
-            for _ in 0..<tasbih.taps(forRingTotal: total) { onTap() }
+            for _ in 0..<tasbih.taps(forRingTotal: total) {
+                onTap()
+                if tripleTap.tap(at: ProcessInfo.processInfo.systemUptime) {
+                    onTripleTap()
+                    tripleTaps += 1
+                }
+            }
         } else if source == .motion, let reading = RingPacket.accelerometer(from: data) {
             lastReplyAt = Date()
             requestReading()

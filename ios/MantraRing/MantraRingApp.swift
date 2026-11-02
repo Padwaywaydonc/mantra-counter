@@ -21,10 +21,12 @@ struct MantraRingApp: App {
         _store = StateObject(wrappedValue: store)
         let source = UserDefaults.standard.string(forKey: Self.sourceKey)
             .flatMap(RingManager.Source.init(rawValue:)) ?? .ring
-        _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold) {
+        _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold, onTap: {
             store.increment()
             haptic.impactOccurred()
-        })
+        }, onTripleTap: {
+            store.remove(TripleTapDetector.taps)
+        }))
     }
 
     var body: some Scene {

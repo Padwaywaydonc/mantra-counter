@@ -7,6 +7,7 @@ struct CounterView: View {
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
     @State private var meditating = false
+    @State private var startedFromRing = false
 
     var body: some View {
         ZStack {
@@ -42,7 +43,7 @@ struct CounterView: View {
                     correctionButton("minus", action: store.decrement)
                     correctionButton("plus", action: store.increment)
                 }
-                Text("hold for meditation")
+                Text("hold, or tap the ring 3× quickly, for meditation")
                     .font(Theme.zen(12, weight: .light))
                     .foregroundStyle(Theme.faint)
                     .padding(.top, 16)
@@ -50,8 +51,18 @@ struct CounterView: View {
             }
         }
         .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.8) { meditating = true }
-        .fullScreenCover(isPresented: $meditating) { MeditationView().environmentObject(store) }
+        .onLongPressGesture(minimumDuration: 0.8) {
+            startedFromRing = false
+            meditating = true
+        }
+        .onChange(of: ring.tripleTaps) {
+            guard !meditating else { return }
+            startedFromRing = true
+            meditating = true
+        }
+        .fullScreenCover(isPresented: $meditating) {
+            MeditationView(autoStart: startedFromRing).environmentObject(store).environmentObject(ring)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink { HistoryView() } label: { Image(systemName: "calendar") }

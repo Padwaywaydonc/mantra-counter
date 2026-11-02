@@ -6,6 +6,9 @@ import UIKit
 struct MeditationView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: CounterStore
+    @EnvironmentObject private var ring: RingManager
+    /// Started by a triple tap on the ring: skip the picker and begin right away.
+    var autoStart = false
     @State private var countAtStart = 0
     @StateObject private var timer = MeditationTimer()
     @AppStorage(MeditationTimer.minutesKey) private var minutes = 10
@@ -21,6 +24,16 @@ struct MeditationView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear { if autoStart { begin() } }
+        .onChange(of: ring.tripleTaps) {
+            // Triple tap on the ring: begin from the picker, end while running.
+            if timer.isRunning {
+                timer.stop()
+                dismiss()
+            } else {
+                begin()
+            }
+        }
         .onDisappear { timer.stop() }
     }
 
@@ -39,11 +52,7 @@ struct MeditationView: View {
                 }
             }
             Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
-            Button("Begin") {
-                announcedEnd = false
-                countAtStart = store.todayCount
-                timer.start(minutes: minutes)
-            }
+            Button("Begin", action: begin)
             .font(Theme.zen(22, weight: .light))
             .foregroundStyle(Theme.ink)
             Button("Close") { dismiss() }
@@ -92,6 +101,12 @@ struct MeditationView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         }
+    }
+
+    private func begin() {
+        announcedEnd = false
+        countAtStart = store.todayCount
+        timer.start(minutes: minutes)
     }
 
     private func stat(_ value: Int, _ label: String) -> some View {
