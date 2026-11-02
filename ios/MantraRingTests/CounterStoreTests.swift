@@ -1,0 +1,69 @@
+import XCTest
+@testable import MantraRing
+
+final class CounterStoreTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private var today = Date(timeIntervalSince1970: 1_793_600_000)
+    private let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    override func setUp() {
+        defaults = UserDefaults(suiteName: "CounterStoreTests")
+        defaults.removePersistentDomain(forName: "CounterStoreTests")
+    }
+
+    private func makeStore() -> CounterStore {
+        CounterStore(defaults: defaults, calendar: utc) { [unowned self] in today }
+    }
+
+    func testIncrementCountsToday() {
+        let store = makeStore()
+        store.increment()
+        store.increment()
+        XCTAssertEqual(store.todayCount, 2)
+        XCTAssertEqual(store.days.count, 1)
+    }
+
+    func testDecrementNeverGoesBelowZero() {
+        let store = makeStore()
+        store.decrement()
+        XCTAssertEqual(store.todayCount, 0)
+    }
+
+    func testNewDayStartsAtZeroAndKeepsHistory() {
+        let store = makeStore()
+        store.increment()
+        today = today.addingTimeInterval(86_400)
+        XCTAssertEqual(store.todayCount, 0)
+        store.increment()
+        XCTAssertEqual(store.days.map(\.count), [1, 1])
+    }
+
+    func testPersistsAcrossLaunches() {
+        makeStore().increment()
+        XCTAssertEqual(makeStore().todayCount, 1)
+    }
+
+    func testKeepsAtMost365Days() {
+        let store = makeStore()
+        for _ in 0..<370 {
+            store.increment()
+            today = today.addingTimeInterval(86_400)
+        }
+        XCTAssertEqual(store.days.count, CounterStore.maxDays)
+    }
+
+    func testHistoryLabelShowsWeekdayAndDate() {
+        let label = HistoryView.label(for: "2026-11-02", today: today, locale: Locale(identifier: "en_GB"))
+        XCTAssertTrue(label.contains("Monday") && label.contains("2") && label.contains("November"), label)
+        XCTAssertFalse(label.contains("2026"), label)
+    }
+
+    func testHistoryLabelAddsYearForOlderYears() {
+        let label = HistoryView.label(for: "2025-03-14", today: today, locale: Locale(identifier: "en_GB"))
+        XCTAssertTrue(label.contains("2025"), label)
+    }
+}

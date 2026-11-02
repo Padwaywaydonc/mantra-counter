@@ -1,0 +1,68 @@
+name: iOS app
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Run tests
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          xcodebuild test -project MantraRing.xcodeproj -scheme MantraRing \
+            -destination "id=$SIM_ID" -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+
+      - name: Export test screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+
+      - name: Screenshot in simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          xcodebuild build -project MantraRing.xcodeproj -scheme MantraRing \
+            -destination "id=$SIM_ID" -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID"
+          xcrun simctl install "$SIM_ID" simbuild/Build/Products/Debug-iphonesimulator/MantraRing.app
+          xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo
+          sleep 6
+          mkdir -p screenshots
+          xcrun simctl io "$SIM_ID" screenshot screenshots/counter.png
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: ios/screenshots
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild build -project MantraRing.xcodeproj -scheme MantraRing \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MantraRing.app Payload/
+          zip -qr MantraRing.ipa Payload
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: MantraRing-ipa
+          path: ios/MantraRing.ipa

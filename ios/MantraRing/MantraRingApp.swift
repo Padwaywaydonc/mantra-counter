@@ -1,0 +1,42 @@
+import SwiftUI
+import UIKit
+
+@main
+struct MantraRingApp: App {
+    static let thresholdKey = "tapThreshold"
+    static let sourceKey = "countingSource"
+
+    @StateObject private var store: CounterStore
+    @StateObject private var ring: RingManager
+
+    init() {
+        let store = CounterStore()
+        // CI screenshots: show a count part-way through the third mala.
+        if CommandLine.arguments.contains("-screenshotDemo"), store.todayCount == 0 {
+            (0..<230).forEach { _ in store.increment() }
+        }
+        let saved = UserDefaults.standard.double(forKey: Self.thresholdKey)
+        let threshold = saved > 0 ? saved : TapDetector.defaultThreshold
+        let haptic = UIImpactFeedbackGenerator(style: .light)
+        _store = StateObject(wrappedValue: store)
+        let source = UserDefaults.standard.string(forKey: Self.sourceKey)
+            .flatMap(RingManager.Source.init(rawValue:)) ?? .ring
+        _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold, onTap: {
+            store.increment()
+            haptic.impactOccurred()
+        }, onTripleTap: {
+            store.remove(TripleTapDetector.taps)
+        }))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack {
+                CounterView()
+            }
+            .environmentObject(store)
+            .environmentObject(ring)
+            .preferredColorScheme(.dark)
+        }
+    }
+}
