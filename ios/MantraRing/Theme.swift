@@ -96,27 +96,31 @@ struct MalaIcon: View {
 
     var body: some View {
         Canvas { context, canvas in
-            let radius = canvas.width * 0.36
-            let center = CGPoint(x: canvas.width / 2, y: canvas.width * 0.42)
-            let bead = canvas.width * 0.075
-            for i in 0..<beads {
-                let angle = Double(i) / Double(beads) * 2 * .pi + .pi / 2
-                let point = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
-                guard i != 0 else { continue }   // gap at the bottom for the guru bead
-                context.fill(Path(ellipseIn: CGRect(x: point.x - bead, y: point.y - bead,
-                                                    width: bead * 2, height: bead * 2)), with: .foreground)
+            let width = Double(canvas.width)
+            let radius = width * 0.36
+            let centerX = width / 2
+            let centerY = width * 0.42
+            let bead = width * 0.075
+            for i in 1..<beads {   // bead 0 would sit where the guru bead goes
+                let angle = Double(i) / Double(beads) * 2 * Double.pi + Double.pi / 2
+                let x = centerX + cos(angle) * radius
+                let y = centerY + sin(angle) * radius
+                context.fill(circle(x: x, y: y, r: bead), with: .foreground)
             }
-            let guru = CGPoint(x: center.x, y: center.y + radius)
-            context.fill(Path(ellipseIn: CGRect(x: guru.x - bead * 1.5, y: guru.y - bead * 1.5,
-                                                width: bead * 3, height: bead * 3)), with: .foreground)
+            let guruY = centerY + radius
+            context.fill(circle(x: centerX, y: guruY, r: bead * 1.5), with: .foreground)
             var tassel = Path()
-            tassel.move(to: CGPoint(x: guru.x, y: guru.y + bead))
-            tassel.addLine(to: CGPoint(x: guru.x - bead * 1.6, y: canvas.height))
-            tassel.move(to: CGPoint(x: guru.x, y: guru.y + bead))
-            tassel.addLine(to: CGPoint(x: guru.x + bead * 1.6, y: canvas.height))
+            tassel.move(to: CGPoint(x: centerX, y: guruY + bead))
+            tassel.addLine(to: CGPoint(x: centerX - bead * 1.6, y: Double(canvas.height)))
+            tassel.move(to: CGPoint(x: centerX, y: guruY + bead))
+            tassel.addLine(to: CGPoint(x: centerX + bead * 1.6, y: Double(canvas.height)))
             context.stroke(tassel, with: .foreground, lineWidth: max(1, bead * 0.6))
         }
         .frame(width: size, height: size * 1.15)
         .accessibilityLabel("mantras")
+    }
+
+    private func circle(x: Double, y: Double, r: Double) -> Path {
+        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
     }
 }
