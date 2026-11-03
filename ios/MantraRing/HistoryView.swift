@@ -29,6 +29,9 @@ struct HistoryView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 12)
+                MalaIcon(size: 13)
+                    .foregroundStyle(Theme.dim)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                 Text("\(day.count)")
                     .font(Theme.zen(22, weight: .light))
                     .monospacedDigit()

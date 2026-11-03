@@ -46,6 +46,7 @@ struct MantraRingApp: App {
                 CounterView()
             }
             .id(palette)
+            .tint(Theme.dim)
             .environmentObject(store)
             .environmentObject(ring)
             .preferredColorScheme(.dark)

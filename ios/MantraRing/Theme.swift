@@ -88,3 +88,35 @@ struct ProstrationIcon: View {
         }
     }
 }
+
+/// A small mala: a ring of beads, the guru bead at the bottom and a short tassel.
+struct MalaIcon: View {
+    var size: CGFloat
+    private let beads = 14
+
+    var body: some View {
+        Canvas { context, canvas in
+            let radius = canvas.width * 0.36
+            let center = CGPoint(x: canvas.width / 2, y: canvas.width * 0.42)
+            let bead = canvas.width * 0.075
+            for i in 0..<beads {
+                let angle = Double(i) / Double(beads) * 2 * .pi + .pi / 2
+                let point = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
+                guard i != 0 else { continue }   // gap at the bottom for the guru bead
+                context.fill(Path(ellipseIn: CGRect(x: point.x - bead, y: point.y - bead,
+                                                    width: bead * 2, height: bead * 2)), with: .foreground)
+            }
+            let guru = CGPoint(x: center.x, y: center.y + radius)
+            context.fill(Path(ellipseIn: CGRect(x: guru.x - bead * 1.5, y: guru.y - bead * 1.5,
+                                                width: bead * 3, height: bead * 3)), with: .foreground)
+            var tassel = Path()
+            tassel.move(to: CGPoint(x: guru.x, y: guru.y + bead))
+            tassel.addLine(to: CGPoint(x: guru.x - bead * 1.6, y: canvas.height))
+            tassel.move(to: CGPoint(x: guru.x, y: guru.y + bead))
+            tassel.addLine(to: CGPoint(x: guru.x + bead * 1.6, y: canvas.height))
+            context.stroke(tassel, with: .foreground, lineWidth: max(1, bead * 0.6))
+        }
+        .frame(width: size, height: size * 1.15)
+        .accessibilityLabel("mantras")
+    }
+}

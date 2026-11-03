@@ -4,7 +4,7 @@ final class MeditationUITests: XCTestCase {
     func testHoldingScreenOpensMeditation() {
         let app = XCUIApplication()
         app.launch()
-        app.staticTexts["0"].press(forDuration: 1.5)
+        app.staticTexts["todayCount"].press(forDuration: 1.5)
         let opened = app.staticTexts["Meditation"].waitForExistence(timeout: 3)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -17,7 +17,7 @@ final class MeditationUITests: XCTestCase {
     func testMeditationStartsByItselfAfterTenSeconds() {
         let app = XCUIApplication()
         app.launch()
-        app.staticTexts["0"].press(forDuration: 1.5)
+        app.staticTexts["todayCount"].press(forDuration: 1.5)
         XCTAssertTrue(app.staticTexts["Meditation"].waitForExistence(timeout: 3))
         let started = app.staticTexts["time left"].waitForExistence(timeout: 14)
 

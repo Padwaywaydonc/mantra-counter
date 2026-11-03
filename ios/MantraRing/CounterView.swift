@@ -28,6 +28,7 @@ struct CounterView: View {
                     MalaView(filled: Mala.filled(for: store.todayCount))
                     VStack(spacing: 4) {
                         Text("\(store.todayCount)")
+                            .accessibilityIdentifier("todayCount")
                             .font(Theme.zen(88))
                             .monospacedDigit()
                             .foregroundStyle(Theme.ink)
