@@ -24,8 +24,10 @@ struct MantraRingApp: App {
         _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold, onTap: {
             store.increment()
             haptic.impactOccurred()
+            MeditationLiveActivity.update(todayCount: store.todayCount)
         }, onTripleTap: {
             store.remove(TripleTapDetector.taps)
+            MeditationLiveActivity.update(todayCount: store.todayCount)
         }))
     }
 

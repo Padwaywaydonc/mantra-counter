@@ -13,4 +13,18 @@ final class MeditationUITests: XCTestCase {
         add(shot)
         XCTAssertTrue(opened, "Meditation screen did not open after holding the counter")
     }
+
+    func testMeditationStartsByItselfAfterTenSeconds() {
+        let app = XCUIApplication()
+        app.launch()
+        app.staticTexts["0"].press(forDuration: 1.5)
+        XCTAssertTrue(app.staticTexts["Meditation"].waitForExistence(timeout: 3))
+        let started = app.staticTexts["time left"].waitForExistence(timeout: 14)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "auto-started"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(started, "Meditation did not start by itself after the 10 s choice window")
+    }
 }

@@ -7,7 +7,6 @@ struct CounterView: View {
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
     @State private var meditating = false
-    @State private var startedFromRing = false
 
     var body: some View {
         ZStack {
@@ -52,16 +51,14 @@ struct CounterView: View {
         }
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.8) {
-            startedFromRing = false
             meditating = true
         }
         .onChange(of: ring.tripleTaps) {
             guard !meditating else { return }
-            startedFromRing = true
             meditating = true
         }
         .fullScreenCover(isPresented: $meditating) {
-            MeditationView(autoStart: startedFromRing).environmentObject(store).environmentObject(ring)
+            MeditationView().environmentObject(store).environmentObject(ring)
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

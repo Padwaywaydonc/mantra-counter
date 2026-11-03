@@ -1,18 +1,24 @@
 import SwiftUI
 import UIKit
 
-/// Opened by pressing and holding the counter screen.
-/// Pick a duration, then an ensō closes as the time passes.
+/// Opened by holding the counter or by three quick ring taps.
+/// For 10 seconds a duration can be tapped; otherwise the last one starts by itself.
+/// While sitting an ensō closes, and the countdown also shows on the lock screen.
 struct MeditationView: View {
+    static let choiceWindow: TimeInterval = 10
+    /// A finish noticed later than this (app was in the background) gets no bell:
+    /// the notification already rang.
+    private static let lateChime: TimeInterval = 5
+
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
-    /// Started by a triple tap on the ring: skip the picker and begin right away.
-    var autoStart = false
-    @State private var countAtStart = 0
     @StateObject private var timer = MeditationTimer()
     @AppStorage(MeditationTimer.minutesKey) private var minutes = 10
+    @State private var countAtStart = 0
+    @State private var choiceDeadline = Date().addingTimeInterval(MeditationView.choiceWindow)
     @State private var announcedEnd = false
+    @State private var recorded = false
 
     var body: some View {
         ZStack {
@@ -24,40 +30,50 @@ struct MeditationView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear { if autoStart { begin() } }
+        .onAppear { choiceDeadline = Date().addingTimeInterval(Self.choiceWindow) }
         .onChange(of: ring.tripleTaps) {
-            // Triple tap on the ring: begin from the picker, end while running.
+            // Triple tap on the ring: begin right away from the picker, end while sitting.
             if timer.isRunning {
-                timer.stop()
-                dismiss()
+                finish()
             } else {
                 begin()
             }
         }
-        .onDisappear { timer.stop() }
+        .onDisappear { finish(dismissing: false) }
     }
 
     private var picker: some View {
-        VStack(spacing: 40) {
-            Text("Meditation").font(Theme.zen(34, weight: .light)).foregroundStyle(Theme.ink)
-            HStack(spacing: 14) {
-                ForEach(MeditationTimer.choices, id: \.self) { choice in
-                    Button { minutes = choice } label: {
-                        Text("\(choice)")
-                            .font(Theme.zen(22, weight: .light))
-                            .frame(width: 52, height: 52)
-                            .overlay(Circle().stroke(choice == minutes ? Theme.ink : Theme.faint))
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let secondsLeft = max(0, Int(choiceDeadline.timeIntervalSince(context.date).rounded(.up)))
+            VStack(spacing: 36) {
+                Text("Meditation").font(Theme.zen(34, weight: .light)).foregroundStyle(Theme.ink)
+                HStack(spacing: 10) {
+                    ForEach(MeditationTimer.choices, id: \.self) { choice in
+                        Button {
+                            minutes = choice
+                            begin()
+                        } label: {
+                            Text("\(choice)")
+                                .font(Theme.zen(20, weight: .light))
+                                .frame(width: 46, height: 46)
+                                .overlay(Circle().stroke(choice == minutes ? Theme.ink : Theme.faint))
+                        }
+                        .foregroundStyle(choice == minutes ? Theme.ink : Theme.dim)
+                        .accessibilityLabel("\(choice) minutes")
                     }
-                    .foregroundStyle(choice == minutes ? Theme.ink : Theme.dim)
                 }
+                Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
+                Text("tap a time, or \(minutes) min starts in \(secondsLeft) s")
+                    .font(Theme.zen(15, weight: .light))
+                    .foregroundStyle(Theme.dim)
+                    .monospacedDigit()
+                Button("Close") { dismiss() }
+                    .font(Theme.zen(15, weight: .light))
+                    .foregroundStyle(Theme.dim)
             }
-            Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
-            Button("Begin", action: begin)
-            .font(Theme.zen(22, weight: .light))
-            .foregroundStyle(Theme.ink)
-            Button("Close") { dismiss() }
-                .font(Theme.zen(15, weight: .light))
-                .foregroundStyle(Theme.dim)
+            .onChange(of: secondsLeft) { _, left in
+                if left == 0 && !timer.isRunning { begin() }
+            }
         }
     }
 
@@ -88,25 +104,44 @@ struct MeditationView: View {
                     stat(store.todayCount, "today")
                 }
 
-                Button(timer.isFinished ? "Done" : "End") {
-                    timer.stop()
-                    dismiss()
-                }
-                .font(Theme.zen(20, weight: .light))
-                .foregroundStyle(Theme.dim)
+                Button(timer.isFinished ? "Done" : "End") { finish() }
+                    .font(Theme.zen(20, weight: .light))
+                    .foregroundStyle(Theme.dim)
             }
             .onChange(of: timer.isFinished) { _, finished in
                 guard finished, !announcedEnd else { return }
                 announcedEnd = true
-                Chime.play()
+                recordMinutes()
+                MeditationLiveActivity.stop()
+                let late = timer.endDate.map { Date().timeIntervalSince($0) > Self.lateChime } ?? false
+                if !late { Chime.play() }
             }
         }
     }
 
     private func begin() {
+        guard !timer.isRunning else { return }
         announcedEnd = false
+        recorded = false
         countAtStart = store.todayCount
         timer.start(minutes: minutes)
+        if let end = timer.endDate {
+            MeditationLiveActivity.start(end: end, todayCount: store.todayCount)
+        }
+    }
+
+    /// Ends the sitting (early or after the bell), keeps its minutes, and closes the screen.
+    private func finish(dismissing: Bool = true) {
+        recordMinutes()
+        timer.stop()
+        MeditationLiveActivity.stop()
+        if dismissing { dismiss() }
+    }
+
+    private func recordMinutes() {
+        guard !recorded, timer.isRunning else { return }
+        recorded = true
+        store.addMeditation(minutes: timer.elapsedMinutes())
     }
 
     private func stat(_ value: Int, _ label: String) -> some View {

@@ -14,6 +14,12 @@ struct HistoryView: View {
                     Text(Self.label(for: day.day))
                         .font(Theme.zen(17, weight: .light))
                     Spacer()
+                    if day.meditationMinutes > 0 {
+                        Label("\(day.meditationMinutes) min", systemImage: "figure.mind.and.body")
+                            .font(Theme.zen(14, weight: .light))
+                            .labelStyle(.titleAndIcon)
+                            .padding(.trailing, 10)
+                    }
                     Text("\(day.count)")
                         .font(Theme.zen(22, weight: .light))
                         .monospacedDigit()

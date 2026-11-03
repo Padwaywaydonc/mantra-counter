@@ -66,4 +66,26 @@ final class CounterStoreTests: XCTestCase {
         let label = HistoryView.label(for: "2025-03-14", today: today, locale: Locale(identifier: "en_GB"))
         XCTAssertTrue(label.contains("2025"), label)
     }
+
+    func testMeditationMinutesAddUpPerDay() {
+        let store = makeStore()
+        store.addMeditation(minutes: 10)
+        store.addMeditation(minutes: 25)
+        store.increment()
+        XCTAssertEqual(store.todayMeditationMinutes, 35)
+        XCTAssertEqual(store.todayCount, 1)
+    }
+
+    func testZeroMinutesAreNotRecorded() {
+        let store = makeStore()
+        store.addMeditation(minutes: 0)
+        XCTAssertTrue(store.days.isEmpty)
+    }
+
+    func testLoadsDaysSavedBeforeMeditationMinutes() {
+        defaults.set(#"[{"day":"2026-11-02","count":42}]"#.data(using: .utf8), forKey: "days")
+        let store = makeStore()
+        XCTAssertEqual(store.days.first?.count, 42)
+        XCTAssertEqual(store.days.first?.meditationMinutes, 0)
+    }
 }

@@ -4,7 +4,7 @@ import UserNotifications
 /// A countdown that survives the app going to the background: it keeps an end
 /// date rather than ticking, and schedules a notification for the end.
 final class MeditationTimer: ObservableObject {
-    static let choices = [5, 10, 15, 20, 30]
+    static let choices = [5, 10, 15, 20, 25, 30]
     static let minutesKey = "meditationMinutes"
     private static let notificationID = "meditation-end"
 
@@ -33,6 +33,12 @@ final class MeditationTimer: ObservableObject {
     }
 
     var isFinished: Bool { isRunning && remaining() == 0 }
+
+    /// Whole minutes sat so far (all of them once finished).
+    func elapsedMinutes() -> Int {
+        guard isRunning else { return 0 }
+        return Int((duration - remaining()) / 60)
+    }
 
     func start(minutes: Int) {
         duration = TimeInterval(minutes * 60)
