@@ -82,7 +82,7 @@ struct CounterView: View {
             smallButton("minus", action: store.removeProstration)
             HStack(spacing: 8) {
                 ProstrationIcon(height: 14)
-                Text("\(store.todayProstrations)")
+                Text("\(store.todayProstrations) / \(ProstrationLiveActivity.goal)")
                     .font(Theme.zen(22, weight: .light))
                     .monospacedDigit()
             }

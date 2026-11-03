@@ -12,3 +12,12 @@ struct MeditationAttributes: ActivityAttributes {
 
     var start: Date
 }
+
+/// Prostrations in progress, shown on the lock screen while they are being counted.
+struct ProstrationAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var count: Int
+    }
+
+    var goal: Int
+}

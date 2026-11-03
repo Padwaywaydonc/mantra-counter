@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
     @AppStorage(Palette.key) private var palette = Palette.current
     @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
+    @AppStorage(ProstrationLiveActivity.goalKey) private var prostrationGoal = ProstrationLiveActivity.defaultGoal
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
     @AppStorage(ProstrationSchedule.endKey) private var prostrationEnd = ProstrationSchedule.defaultEnd
@@ -76,6 +77,7 @@ struct SettingsView: View {
                     DatePicker("From", selection: timeBinding($prostrationStart), displayedComponents: .hourAndMinute)
                     DatePicker("Until", selection: timeBinding($prostrationEnd), displayedComponents: .hourAndMinute)
                 }
+                Stepper("Goal: \(prostrationGoal)", value: $prostrationGoal, in: 9...1080, step: 9)
                 LabeledContent("Now", value: ring.prostrationsActive ? "counting" : "off")
             } header: {
                 Text("Prostrations")

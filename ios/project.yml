@@ -30,7 +30,11 @@ targets:
   MantraTimerWidget:
     type: app-extension
     platform: iOS
-    sources: [MantraTimerWidget, Shared]
+    sources:
+      - MantraTimerWidget
+      - Shared
+      - path: MantraRing/Resources/prostration.png
+        buildPhase: resources
     info:
       path: MantraTimerWidget/Info.plist
       properties:

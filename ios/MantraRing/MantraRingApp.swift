@@ -36,6 +36,7 @@ struct MantraRingApp: App {
         }, onProstration: {
             store.addProstration()
             haptic.impactOccurred()
+            ProstrationLiveActivity.counted(store.todayProstrations)
         }))
         ProstrationSchedule.load().scheduleReminder()
     }
@@ -52,7 +53,9 @@ struct MantraRingApp: App {
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { ring.refreshProstrations() }
+                ProstrationLiveActivity.endIfIdle()
             }
+            .onAppear { ring.onMotionTick = { ProstrationLiveActivity.endIfIdle() } }
         }
     }
 }

@@ -68,6 +68,8 @@ final class RingManager: NSObject, ObservableObject {
     private let onTap: () -> Void
     private let onTripleTap: () -> Void
     private let onProstration: () -> Void
+    /// Called on every motion reading while prostrations are counted (keeps time-outs running).
+    var onMotionTick: (() -> Void)?
     private var prostrations = ProstrationDetector()
     private var scheduleTimer: Timer?
     private var central: CBCentralManager!
@@ -320,6 +322,7 @@ final class RingManager: NSObject, ObservableObject {
             countRate(reading)
             if prostrationsActive {
                 if prostrations.feed(reading, at: ProcessInfo.processInfo.systemUptime) { onProstration() }
+                onMotionTick?()
                 refreshProstrations()   // also ends detection when the window closes
             }
             if isRecording {
