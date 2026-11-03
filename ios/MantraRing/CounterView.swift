@@ -79,10 +79,13 @@ struct CounterView: View {
     private var prostrationRow: some View {
         HStack(spacing: 18) {
             smallButton("minus", action: store.removeProstration)
-            Label("\(store.todayProstrations)", systemImage: Theme.prostrationIcon)
-                .font(Theme.zen(22, weight: .light))
-                .monospacedDigit()
-                .foregroundStyle(Theme.ink)
+            HStack(spacing: 8) {
+                ProstrationIcon(height: 14)
+                Text("\(store.todayProstrations)")
+                    .font(Theme.zen(22, weight: .light))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(Theme.ink)
             smallButton("plus", action: store.addProstration)
         }
         .overlay(alignment: .bottom) {

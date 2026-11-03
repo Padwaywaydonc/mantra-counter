@@ -17,6 +17,8 @@ struct MantraRingApp: App {
         // CI screenshots: show a count part-way through the third mala.
         if CommandLine.arguments.contains("-screenshotDemo"), store.todayCount == 0 {
             (0..<230).forEach { _ in store.increment() }
+            (0..<12).forEach { _ in store.addProstration() }
+            store.addMeditation(minutes: 25)
         }
         let saved = UserDefaults.standard.double(forKey: Self.thresholdKey)
         let threshold = saved > 0 ? saved : TapDetector.defaultThreshold

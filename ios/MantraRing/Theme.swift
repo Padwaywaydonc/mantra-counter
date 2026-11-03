@@ -55,7 +55,6 @@ enum Theme {
     static var dim: Color { Palette.selected.colors.dim }
     static var faint: Color { Palette.selected.colors.faint }
 
-    static let prostrationIcon = "figure.cooldown"
     static let meditationIcon = "figure.mind.and.body"
 
     static func zen(_ size: CGFloat, weight: Font.Weight = .ultraLight) -> Font {
@@ -72,4 +71,20 @@ enum Mala {
 
     /// Completed rounds.
     static func rounds(for count: Int) -> Int { count / beads }
+}
+
+/// The prostration silhouette (white PNG, drawn in the current text colour).
+struct ProstrationIcon: View {
+    var height: CGFloat
+
+    var body: some View {
+        if let image = UIImage(named: "prostration") {
+            Image(uiImage: image)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(height: height)
+                .accessibilityLabel("prostrations")
+        }
+    }
 }
