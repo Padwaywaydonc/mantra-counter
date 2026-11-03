@@ -74,7 +74,7 @@ final class RingManager: NSObject, ObservableObject {
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
     private var detector = TapDetector()
-    private var tasbih = TasbihCounter()
+    private var tasbih = TasbihCounter(last: UserDefaults.standard.object(forKey: TasbihCounter.storageKey) as? Int)
     private var tripleTap = TripleTapDetector()
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
@@ -181,7 +181,6 @@ final class RingManager: NSObject, ObservableObject {
 
     private func startSession() {
         detector.reset()
-        tasbih.reset()
         send(RingPacket.stopRawStream)
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
@@ -223,7 +222,6 @@ final class RingManager: NSObject, ObservableObject {
         send(RingPacket.setTime(Date()))
         if !pollingNeeded { send(RingPacket.stopRawStream) }
         send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
-        tasbih.reset()
     }
 
     private func checkMeditationClock() {
@@ -299,9 +297,13 @@ final class RingManager: NSObject, ObservableObject {
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
             refreshProstrations()
+            // Always track the ring's total, so switching sources never replays old taps.
+            let taps = tasbih.taps(forRingTotal: total)
+            UserDefaults.standard.set(total, forKey: TasbihCounter.storageKey)
             guard source == .ring else { return }
-            for _ in 0..<tasbih.taps(forRingTotal: total) {
-                onTap()
+            for _ in 0..<taps { onTap() }
+            // Only a single live tap can be part of a triple tap; a batch is offline catch-up.
+            if taps == 1 {
                 let now = ProcessInfo.processInfo.systemUptime
                 if let last = lastRingTapAt {
                     recentTapGaps = Array(([now - last] + recentTapGaps).prefix(6))
