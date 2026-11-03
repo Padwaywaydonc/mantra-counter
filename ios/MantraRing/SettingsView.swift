@@ -143,6 +143,12 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .onChange(of: threshold) { _, value in ring.threshold = value }
         .onChange(of: source) { _, value in ring.source = value }
+        .onChange(of: palette) { _, style in
+            // iOS shows its own short "icon changed" message.
+            guard UIApplication.shared.supportsAlternateIcons,
+                  UIApplication.shared.alternateIconName != style.appIconName else { return }
+            UIApplication.shared.setAlternateIconName(style.appIconName)
+        }
         .onChange(of: ProstrationSchedule(mode: prostrationMode, start: prostrationStart, end: prostrationEnd)) {
             _, schedule in
             schedule.scheduleReminder()

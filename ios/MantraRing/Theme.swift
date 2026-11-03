@@ -32,6 +32,16 @@ enum Palette: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The matching home-screen icon (nil = the default white one).
+    var appIconName: String? {
+        switch self {
+        case .current: nil
+        case .saffron: "AppIcon-Saffron"
+        case .maroon: "AppIcon-Maroon"
+        case .robe: "AppIcon-Robe"
+        }
+    }
+
     /// Bead colour, for the swatch in Settings.
     var swatch: Color { colors.accent }
 
