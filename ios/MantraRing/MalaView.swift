@@ -12,7 +12,7 @@ struct MalaView: View {
             ZStack {
                 ForEach(0..<Mala.beads, id: \.self) { index in
                     Circle()
-                        .fill(index < filled ? Theme.ink : Theme.faint)
+                        .fill(index < filled ? Theme.accent : Theme.rest)
                         .frame(width: bead, height: bead)
                         .offset(y: -radius)
                         .rotationEffect(.degrees(Double(index) / Double(Mala.beads) * 360))

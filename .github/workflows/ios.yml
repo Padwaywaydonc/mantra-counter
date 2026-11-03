@@ -42,10 +42,13 @@ jobs:
           xcrun simctl boot "$SIM_ID" || true
           xcrun simctl bootstatus "$SIM_ID"
           xcrun simctl install "$SIM_ID" simbuild/Build/Products/Debug-iphonesimulator/MantraRing.app
-          xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo
-          sleep 6
           mkdir -p screenshots
-          xcrun simctl io "$SIM_ID" screenshot screenshots/counter.png
+          for style in current saffron maroon robe; do
+            xcrun simctl terminate "$SIM_ID" com.padway.mantraring || true
+            xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo -palette "$style"
+            sleep 6
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/counter-$style.png"
+          done
 
       - uses: actions/upload-artifact@v5
         if: always()

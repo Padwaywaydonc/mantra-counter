@@ -9,6 +9,8 @@ struct MantraRingApp: App {
     @StateObject private var store: CounterStore
     @StateObject private var ring: RingManager
     @Environment(\.scenePhase) private var scenePhase
+    /// Changing the palette rebuilds the views so every screen picks up the new colours.
+    @AppStorage(Palette.key) private var palette = Palette.current
 
     init() {
         let store = CounterStore()
@@ -41,6 +43,7 @@ struct MantraRingApp: App {
             NavigationStack {
                 CounterView()
             }
+            .id(palette)
             .environmentObject(store)
             .environmentObject(ring)
             .preferredColorScheme(.dark)

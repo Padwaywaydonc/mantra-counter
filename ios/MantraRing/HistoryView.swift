@@ -33,11 +33,11 @@ struct HistoryView: View {
                         .foregroundStyle(Theme.dim)
                 }
                 .foregroundStyle(index == 0 ? Theme.ink : Theme.dim)
-                .listRowBackground(Color.black)
+                .listRowBackground(Theme.background)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Theme.background)
         .navigationTitle("History")
     }
 

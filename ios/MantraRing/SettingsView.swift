@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject private var ring: RingManager
     @AppStorage(MantraRingApp.thresholdKey) private var threshold = TapDetector.defaultThreshold
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
+    @AppStorage(Palette.key) private var palette = Palette.current
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
     @AppStorage(ProstrationSchedule.endKey) private var prostrationEnd = ProstrationSchedule.defaultEnd
@@ -66,6 +67,20 @@ struct SettingsView: View {
                 Text("Counts full prostrations from the ring's motion sensor: standing, then lying stretched out. "
                      + "This keeps the ring's radio busy, so it runs only in the daily window. "
                      + "A notification at the start time opens the app and begins counting.")
+            }
+
+            Section("Colours") {
+                Picker("Style", selection: $palette) {
+                    ForEach(Palette.allCases) { style in
+                        HStack(spacing: 12) {
+                            Circle().fill(style.swatch).frame(width: 14, height: 14)
+                            Text(style.name)
+                        }
+                        .tag(style)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
 
             Section("Ring") {

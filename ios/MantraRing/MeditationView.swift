@@ -22,7 +22,7 @@ struct MeditationView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Theme.background.ignoresSafeArea()
             if timer.isRunning {
                 running
             } else {
@@ -56,7 +56,7 @@ struct MeditationView: View {
                             Text("\(choice)")
                                 .font(Theme.zen(20, weight: .light))
                                 .frame(width: 46, height: 46)
-                                .overlay(Circle().stroke(choice == minutes ? Theme.ink : Theme.faint))
+                                .overlay(Circle().stroke(choice == minutes ? Theme.accent : Theme.faint))
                         }
                         .foregroundStyle(choice == minutes ? Theme.ink : Theme.dim)
                         .accessibilityLabel("\(choice) minutes")
@@ -84,7 +84,7 @@ struct MeditationView: View {
                     Circle().stroke(Theme.faint, lineWidth: 2)
                     Circle()
                         .trim(from: 0, to: timer.progress())
-                        .stroke(Theme.ink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: timer.progress())
                     VStack(spacing: 6) {
