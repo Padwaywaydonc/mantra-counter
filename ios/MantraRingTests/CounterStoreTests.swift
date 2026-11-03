@@ -88,4 +88,15 @@ final class CounterStoreTests: XCTestCase {
         XCTAssertEqual(store.days.first?.count, 42)
         XCTAssertEqual(store.days.first?.meditationMinutes, 0)
     }
+
+    func testProstrationsPerDay() {
+        let store = makeStore()
+        store.addProstration()
+        store.addProstration()
+        store.removeProstration()
+        XCTAssertEqual(store.todayProstrations, 1)
+        store.removeProstration()
+        store.removeProstration()
+        XCTAssertEqual(store.todayProstrations, 0)
+    }
 }

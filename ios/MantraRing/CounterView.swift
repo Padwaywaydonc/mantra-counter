@@ -18,6 +18,10 @@ struct CounterView: View {
                     .foregroundStyle(Theme.dim)
                     .padding(.top, 8)
 
+                if ring.prostrationsActive || store.todayProstrations > 0 {
+                    prostrationRow.padding(.top, 14)
+                }
+
                 Spacer()
 
                 ZStack {
@@ -69,6 +73,36 @@ struct CounterView: View {
             }
         }
         .tint(Theme.dim)
+    }
+
+    /// Today's prostrations with quick corrections; "counting" while detection runs.
+    private var prostrationRow: some View {
+        HStack(spacing: 18) {
+            smallButton("minus", action: store.removeProstration)
+            Label("\(store.todayProstrations)", systemImage: Theme.prostrationIcon)
+                .font(Theme.zen(22, weight: .light))
+                .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+            smallButton("plus", action: store.addProstration)
+        }
+        .overlay(alignment: .bottom) {
+            Text(ring.prostrationsActive ? "prostrations · counting" : "prostrations")
+                .font(Theme.zen(11, weight: .light))
+                .foregroundStyle(Theme.dim)
+                .fixedSize()
+                .offset(y: 18)
+        }
+        .padding(.bottom, 14)
+    }
+
+    private func smallButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .light))
+                .frame(width: 28, height: 28)
+                .overlay(Circle().stroke(Theme.faint))
+        }
+        .foregroundStyle(Theme.dim)
     }
 
     private var roundsText: String {

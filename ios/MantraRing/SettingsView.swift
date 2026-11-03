@@ -4,6 +4,9 @@ struct SettingsView: View {
     @EnvironmentObject private var ring: RingManager
     @AppStorage(MantraRingApp.thresholdKey) private var threshold = TapDetector.defaultThreshold
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
+    @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
+    @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
+    @AppStorage(ProstrationSchedule.endKey) private var prostrationEnd = ProstrationSchedule.defaultEnd
 
     var body: some View {
         Form {
@@ -43,6 +46,26 @@ struct SettingsView: View {
             } footer: {
                 Text("Lower counts softer taps but may count hand movement. Default \(Int(TapDetector.defaultThreshold)).")
             }
+            }
+
+            Section {
+                Picker("Detect", selection: $prostrationMode) {
+                    Text("Off").tag(ProstrationSchedule.Mode.off)
+                    Text("Daily").tag(ProstrationSchedule.Mode.window)
+                    Text("Always").tag(ProstrationSchedule.Mode.always)
+                }
+                .pickerStyle(.segmented)
+                if prostrationMode == .window {
+                    DatePicker("From", selection: timeBinding($prostrationStart), displayedComponents: .hourAndMinute)
+                    DatePicker("Until", selection: timeBinding($prostrationEnd), displayedComponents: .hourAndMinute)
+                }
+                LabeledContent("Now", value: ring.prostrationsActive ? "counting" : "off")
+            } header: {
+                Text("Prostrations")
+            } footer: {
+                Text("Counts full prostrations from the ring's motion sensor: standing, then lying stretched out. "
+                     + "This keeps the ring's radio busy, so it runs only in the daily window. "
+                     + "A notification at the start time opens the app and begins counting.")
             }
 
             Section("Ring") {
@@ -87,5 +110,21 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .onChange(of: threshold) { _, value in ring.threshold = value }
         .onChange(of: source) { _, value in ring.source = value }
+        .onChange(of: ProstrationSchedule(mode: prostrationMode, start: prostrationStart, end: prostrationEnd)) {
+            _, schedule in
+            schedule.scheduleReminder()
+            ring.refreshProstrations()
+        }
+    }
+
+    /// Edits minutes-after-midnight with a time picker.
+    private func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60,
+                                         second: 0, of: Date()) ?? Date() },
+            set: {
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            })
     }
 }

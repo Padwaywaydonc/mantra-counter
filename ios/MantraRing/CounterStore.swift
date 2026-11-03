@@ -5,13 +5,15 @@ struct DayCount: Codable, Equatable, Identifiable {
     let day: String
     var count: Int
     var meditationMinutes = 0
+    var prostrations = 0
 
     var id: String { day }
 
-    init(day: String, count: Int, meditationMinutes: Int = 0) {
+    init(day: String, count: Int, meditationMinutes: Int = 0, prostrations: Int = 0) {
         self.day = day
         self.count = count
         self.meditationMinutes = meditationMinutes
+        self.prostrations = prostrations
     }
 
     /// Days saved before meditation minutes existed have no such key.
@@ -20,6 +22,7 @@ struct DayCount: Codable, Equatable, Identifiable {
         day = try c.decode(String.self, forKey: .day)
         count = try c.decode(Int.self, forKey: .count)
         meditationMinutes = try c.decodeIfPresent(Int.self, forKey: .meditationMinutes) ?? 0
+        prostrations = try c.decodeIfPresent(Int.self, forKey: .prostrations) ?? 0
     }
 }
 
@@ -54,7 +57,15 @@ final class CounterStore: ObservableObject {
         days.first?.day == todayKey ? days[0].meditationMinutes : 0
     }
 
+    var todayProstrations: Int {
+        days.first?.day == todayKey ? days[0].prostrations : 0
+    }
+
     func increment() { updateToday { $0.count += 1 } }
+
+    func addProstration() { updateToday { $0.prostrations += 1 } }
+
+    func removeProstration() { updateToday { $0.prostrations = max(0, $0.prostrations - 1) } }
 
     func decrement() { remove(1) }
 

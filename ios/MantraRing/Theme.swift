@@ -6,6 +6,9 @@ enum Theme {
     static let dim = Color(white: 0.45)
     static let faint = Color(white: 0.18)
 
+    static let prostrationIcon = "figure.cooldown"
+    static let meditationIcon = "figure.mind.and.body"
+
     static func zen(_ size: CGFloat, weight: Font.Weight = .ultraLight) -> Font {
         .system(size: size, weight: weight, design: .serif)
     }

@@ -43,6 +43,9 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var recordingURL: URL?
     /// Last running total the ring's tasbih counter reported.
     @Published private(set) var ringTotal: Int?
+    /// Prostration detection is running (it polls the motion sensor, see ProstrationSchedule).
+    @Published private(set) var prostrationsActive = false
+
     /// Bumped on every triple tap on the ring; the UI starts or ends a meditation.
     @Published private(set) var tripleTaps = 0
     /// Diagnostics: seconds between the latest ring taps, newest first.
@@ -64,6 +67,9 @@ final class RingManager: NSObject, ObservableObject {
 
     private let onTap: () -> Void
     private let onTripleTap: () -> Void
+    private let onProstration: () -> Void
+    private var prostrations = ProstrationDetector()
+    private var scheduleTimer: Timer?
     private var central: CBCentralManager!
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
@@ -80,10 +86,12 @@ final class RingManager: NSObject, ObservableObject {
     private var recordingStart = Date()
     private var searchRetry: Timer?
 
-    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onTripleTap: @escaping () -> Void) {
+    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onTripleTap: @escaping () -> Void,
+         onProstration: @escaping () -> Void) {
         self.source = source
         self.onTap = onTap
         self.onTripleTap = onTripleTap
+        self.onProstration = onProstration
         super.init()
         detector.threshold = threshold
         central = CBCentralManager(delegate: self, queue: nil,
@@ -178,7 +186,27 @@ final class RingManager: NSObject, ObservableObject {
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
         send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
+        prostrationsActive = false
         if source == .motion { startPolling() }
+        refreshProstrations()
+        scheduleTimer?.invalidate()
+        scheduleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            self?.refreshProstrations()
+        }
+    }
+
+    /// Motion readings are needed for motion counting and for prostrations.
+    private var pollingNeeded: Bool { source == .motion || prostrationsActive }
+
+    /// Starts or stops prostration detection according to the schedule. Called on
+    /// connect, every 30 s in the foreground, on app activation and on ring events.
+    func refreshProstrations() {
+        let active = ProstrationSchedule.load().isActive(at: Date())
+        guard active != prostrationsActive, state == .connected else { return }
+        prostrationsActive = active
+        prostrations.reset()
+        if active && source != .motion { startPolling() }
+        if !active && source != .motion { watchdog?.invalidate() }
     }
 
     private func startPolling() {
@@ -193,12 +221,15 @@ final class RingManager: NSObject, ObservableObject {
     private func stopPolling(keepConnection: Bool = false) {
         watchdog?.invalidate()
         watchdog = nil
+        scheduleTimer?.invalidate()
+        scheduleTimer = nil
+        prostrationsActive = false
         pendingWrites.removeAll()
         if !keepConnection { writeChar = nil }
     }
 
     private func restartIfStalled() {
-        guard state == .connected, source == .motion,
+        guard state == .connected, pollingNeeded,
               Date().timeIntervalSince(lastReplyAt) > Self.stallTimeout else { return }
         lastReplyAt = Date()
         for _ in 0..<Self.requestsInFlight { requestReading() }
@@ -231,6 +262,7 @@ final class RingManager: NSObject, ObservableObject {
     private func handle(_ data: Data) {
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
+            refreshProstrations()
             guard source == .ring else { return }
             for _ in 0..<tasbih.taps(forRingTotal: total) {
                 onTap()
@@ -244,15 +276,19 @@ final class RingManager: NSObject, ObservableObject {
                     tripleTaps += 1
                 }
             }
-        } else if source == .motion, let reading = RingPacket.accelerometer(from: data) {
+        } else if pollingNeeded, let reading = RingPacket.accelerometer(from: data) {
             lastReplyAt = Date()
             requestReading()
             countRate(reading)
+            if prostrationsActive {
+                if prostrations.feed(reading, at: ProcessInfo.processInfo.systemUptime) { onProstration() }
+                refreshProstrations()   // also ends detection when the window closes
+            }
             if isRecording {
                 recordedLines.append(String(format: "%.3f,%d,%d,%d", Date().timeIntervalSince(recordingStart),
                                             reading.x, reading.y, reading.z))
             }
-            if let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
+            if source == .motion, let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
                 recentMovements = Array(([movement] + recentMovements).prefix(10))
                 if movement.verdict == .tap { onTap() }
             }

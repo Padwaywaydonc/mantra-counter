@@ -8,6 +8,7 @@ struct MantraRingApp: App {
 
     @StateObject private var store: CounterStore
     @StateObject private var ring: RingManager
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let store = CounterStore()
@@ -28,7 +29,11 @@ struct MantraRingApp: App {
         }, onTripleTap: {
             store.remove(TripleTapDetector.taps)
             MeditationLiveActivity.update(todayCount: store.todayCount)
+        }, onProstration: {
+            store.addProstration()
+            haptic.impactOccurred()
         }))
+        ProstrationSchedule.load().scheduleReminder()
     }
 
     var body: some Scene {
@@ -39,6 +44,9 @@ struct MantraRingApp: App {
             .environmentObject(store)
             .environmentObject(ring)
             .preferredColorScheme(.dark)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { ring.refreshProstrations() }
+            }
         }
     }
 }
