@@ -6,6 +6,8 @@ import UserNotifications
 final class MeditationTimer: ObservableObject {
     static let choices = [5, 10, 15, 20, 25, 30]
     static let minutesKey = "meditationMinutes"
+    /// Option: show the sitting time on the ring's clock instead of its counter.
+    static let ringClockKey = "meditationRingClock"
     private static let notificationID = "meditation-end"
 
     @Published private(set) var endDate: Date?

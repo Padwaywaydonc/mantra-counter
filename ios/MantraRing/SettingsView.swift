@@ -5,6 +5,7 @@ struct SettingsView: View {
     @AppStorage(MantraRingApp.thresholdKey) private var threshold = TapDetector.defaultThreshold
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
     @AppStorage(Palette.key) private var palette = Palette.current
+    @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
     @AppStorage(ProstrationSchedule.endKey) private var prostrationEnd = ProstrationSchedule.defaultEnd
@@ -47,6 +48,16 @@ struct SettingsView: View {
             } footer: {
                 Text("Lower counts softer taps but may count hand movement. Default \(Int(TapDetector.defaultThreshold)).")
             }
+            }
+
+            Section {
+                Toggle("Show sitting time on the ring", isOn: $ringClock)
+            } header: {
+                Text("Meditation")
+            } footer: {
+                Text("The ring's clock starts at 00:00 and counts up while you sit; the real time comes back "
+                     + "when the meditation ends. Meanwhile the ring doesn't count taps, so end with the phone "
+                     + "or let the time run out.")
             }
 
             Section {

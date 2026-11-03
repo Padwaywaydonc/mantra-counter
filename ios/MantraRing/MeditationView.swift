@@ -15,6 +15,7 @@ struct MeditationView: View {
     @EnvironmentObject private var ring: RingManager
     @StateObject private var timer = MeditationTimer()
     @AppStorage(MeditationTimer.minutesKey) private var minutes = 10
+    @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
     @State private var countAtStart = 0
     @State private var choiceDeadline = Date().addingTimeInterval(MeditationView.choiceWindow)
     @State private var announcedEnd = false
@@ -113,6 +114,7 @@ struct MeditationView: View {
                 announcedEnd = true
                 recordMinutes()
                 MeditationLiveActivity.stop()
+                ring.stopMeditationClock()
                 let late = timer.endDate.map { Date().timeIntervalSince($0) > Self.lateChime } ?? false
                 if !late { Chime.play() }
             }
@@ -127,6 +129,7 @@ struct MeditationView: View {
         timer.start(minutes: minutes)
         if let end = timer.endDate {
             MeditationLiveActivity.start(end: end, todayCount: store.todayCount)
+            if ringClock { ring.startMeditationClock(until: end) }
         }
     }
 
@@ -135,6 +138,7 @@ struct MeditationView: View {
         recordMinutes()
         timer.stop()
         MeditationLiveActivity.stop()
+        ring.stopMeditationClock()
         if dismissing { dismiss() }
     }
 

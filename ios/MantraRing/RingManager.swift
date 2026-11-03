@@ -185,14 +185,49 @@ final class RingManager: NSObject, ObservableObject {
         send(RingPacket.stopRawStream)
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
+        if clockUntil == nil { send(RingPacket.setTime(Date())) }
         send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
         prostrationsActive = false
         if source == .motion { startPolling() }
         refreshProstrations()
+        if let end = clockUntil {   // reconnected during a meditation
+            clockUntil = nil
+            if Date() < end { startMeditationClock(until: end) }
+        }
         scheduleTimer?.invalidate()
         scheduleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.refreshProstrations()
         }
+    }
+
+    // MARK: - Sitting time on the ring
+
+    /// While set, the ring's clock shows the time sat (it was set to 00:00 at the start).
+    private var clockUntil: Date?
+
+    /// Shows the sitting time on the ring: counter mode off so the clock page shows, clock
+    /// set to 00:00 so it counts up. The 1 Hz raw stream keeps waking the app, even when
+    /// the phone is locked, so the real time comes back when the meditation ends.
+    func startMeditationClock(until end: Date) {
+        guard state == .connected else { return }
+        clockUntil = end
+        send(RingPacket.ringCounterOff)
+        send(RingPacket.setTime(Calendar.current.startOfDay(for: Date())))
+        send(RingPacket.startRawStream)
+    }
+
+    /// Puts the real time back and the ring counter on again.
+    func stopMeditationClock() {
+        guard clockUntil != nil else { return }
+        clockUntil = nil
+        send(RingPacket.setTime(Date()))
+        if !pollingNeeded { send(RingPacket.stopRawStream) }
+        send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
+        tasbih.reset()
+    }
+
+    private func checkMeditationClock() {
+        if let end = clockUntil, Date() >= end { stopMeditationClock() }
     }
 
     /// Motion readings are needed for motion counting and for prostrations.
@@ -260,6 +295,7 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private func handle(_ data: Data) {
+        checkMeditationClock()
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
             refreshProstrations()

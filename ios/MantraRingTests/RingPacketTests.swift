@@ -53,4 +53,11 @@ final class RingPacketTests: XCTestCase {
         XCTAssertEqual(RingPacket.make(RingPacket.ringCounterOff),
                        data("3b 02 02 00 01 00 00 00 00 00 00 00 00 00 00 40"))
     }
+
+    func testSetTimeUsesBCDFields() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let date = calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 7, minute: 45, second: 9))!
+        XCTAssertEqual(RingPacket.setTime(date, calendar: calendar), [0x01, 0x26, 0x11, 0x03, 0x07, 0x45, 0x09, 0x01])
+    }
 }
