@@ -72,6 +72,9 @@ final class CounterStore: ObservableObject {
     /// Takes back taps that were a gesture, not mantras.
     func remove(_ taps: Int) { updateToday { $0.count = max(0, $0.count - taps) } }
 
+    /// Takes over a count from elsewhere, e.g. the ring's own total.
+    func setTodayCount(_ count: Int) { updateToday { $0.count = max(0, count) } }
+
     func addMeditation(minutes: Int) {
         guard minutes > 0 else { return }
         updateToday { $0.meditationMinutes += minutes }

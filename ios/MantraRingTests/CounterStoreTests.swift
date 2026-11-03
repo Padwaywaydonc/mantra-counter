@@ -99,4 +99,11 @@ final class CounterStoreTests: XCTestCase {
         store.removeProstration()
         XCTAssertEqual(store.todayProstrations, 0)
     }
+
+    func testSetTodayCountTakesOverRingTotal() {
+        let store = makeStore()
+        store.increment()
+        store.setTodayCount(352)
+        XCTAssertEqual(store.todayCount, 352)
+    }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var ring: RingManager
+    @EnvironmentObject private var store: CounterStore
     @AppStorage(MantraRingApp.thresholdKey) private var threshold = TapDetector.defaultThreshold
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
     @AppStorage(Palette.key) private var palette = Palette.current
@@ -20,6 +21,10 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 if source == .ring {
                     LabeledContent("Ring total", value: ring.ringTotal.map(String.init) ?? "tap the ring")
+                    LabeledContent("Today in the app", value: "\(store.todayCount)")
+                    if let total = ring.ringTotal, total != store.todayCount {
+                        Button("Set today to the ring's total (\(total))") { store.setTodayCount(total) }
+                    }
                 }
             } header: {
                 Text("Counting")
