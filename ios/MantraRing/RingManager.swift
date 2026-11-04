@@ -71,7 +71,10 @@ final class RingManager: NSObject, ObservableObject {
     private let onProstration: () -> Void
     /// Called on every motion reading while prostrations are counted (keeps time-outs running).
     var onMotionTick: (() -> Void)?
-    private var prostrations = ProstrationDetector()
+    private var prostrations = ProstrationDetector.saved()
+    /// Motion readings kept while calibrating prostrations.
+    private var calibrationReadings: [ProstrationCalibration.Reading]?
+    private var prostrationLog: [String] = []
     private var scheduleTimer: Timer?
     private var central: CBCentralManager!
     private var ring: CBPeripheral?
@@ -231,8 +234,59 @@ final class RingManager: NSObject, ObservableObject {
         if let end = clockUntil, Date() >= end { stopMeditationClock() }
     }
 
-    /// Motion readings are needed for motion counting and for prostrations.
-    private var pollingNeeded: Bool { source == .motion || prostrationsActive }
+    /// Motion readings are needed for motion counting, prostrations and calibration.
+    private var pollingNeeded: Bool { source == .motion || prostrationsActive || calibrationReadings != nil }
+
+    // MARK: - Prostration calibration and recording
+
+    @Published private(set) var calibrating = false
+
+    func startCalibration() {
+        guard state == .connected else { return }
+        calibrationReadings = []
+        calibrating = true
+        if source != .motion && !prostrationsActive { startPolling() }
+        EventLog.log("prostration calibration started")
+    }
+
+    /// Ends calibration and hands back what was recorded.
+    func stopCalibration() -> [ProstrationCalibration.Reading] {
+        let readings = calibrationReadings ?? []
+        calibrationReadings = nil
+        calibrating = false
+        if !pollingNeeded { watchdog?.invalidate() }
+        prostrations = ProstrationDetector.saved()
+        EventLog.log("prostration calibration stopped, \(readings.count) readings")
+        return readings
+    }
+
+    /// Today's prostration-window readings as CSV, to share for tuning.
+    static var prostrationRecordingURL: URL {
+        let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("prostrations-\(day).csv")
+    }
+
+    private func logProstrationReading(_ reading: Vector3, counted: Bool) {
+        let t = String(format: "%.3f", Date().timeIntervalSince1970)
+        prostrationLog.append("\(t),\(reading.x),\(reading.y),\(reading.z),\(counted ? 1 : 0)")
+        guard prostrationLog.count >= 50 else { return }
+        flushProstrationLog()
+    }
+
+    private func flushProstrationLog() {
+        guard !prostrationLog.isEmpty else { return }
+        let url = Self.prostrationRecordingURL
+        let data = Data((prostrationLog.joined(separator: "\n") + "\n").utf8)
+        prostrationLog.removeAll()
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? (Data("t,x,y,z,counted\n".utf8) + data).write(to: url)
+        }
+    }
 
     /// Starts or stops prostration detection according to the schedule. Called on
     /// connect, every 30 s in the foreground, on app activation and on ring events.
@@ -240,9 +294,11 @@ final class RingManager: NSObject, ObservableObject {
         let active = ProstrationSchedule.load().isActive(at: Date())
         guard active != prostrationsActive, state == .connected else { return }
         prostrationsActive = active
-        prostrations.reset()
-        if active && source != .motion { startPolling() }
-        if !active && source != .motion { watchdog?.invalidate() }
+        prostrations = ProstrationDetector.saved()
+        if !active { flushProstrationLog() }
+        EventLog.log("prostration detection \(active ? "on" : "off")")
+        if active && source != .motion && calibrationReadings == nil { startPolling() }
+        if !pollingNeeded { watchdog?.invalidate() }
     }
 
     private func startPolling() {
@@ -323,8 +379,11 @@ final class RingManager: NSObject, ObservableObject {
             lastReplyAt = Date()
             requestReading()
             countRate(reading)
+            calibrationReadings?.append(.init(time: ProcessInfo.processInfo.systemUptime, value: reading))
             if prostrationsActive {
-                if prostrations.feed(reading, at: ProcessInfo.processInfo.systemUptime) { onProstration() }
+                let counted = prostrations.feed(reading, at: ProcessInfo.processInfo.systemUptime)
+                if counted { onProstration() }
+                logProstrationReading(reading, counted: counted)
                 onMotionTick?()
                 refreshProstrations()   // also ends detection when the window closes
             }

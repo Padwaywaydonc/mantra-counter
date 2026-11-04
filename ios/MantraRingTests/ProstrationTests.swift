@@ -2,68 +2,84 @@ import XCTest
 @testable import MantraRing
 
 final class ProstrationTests: XCTestCase {
-    private func replay(_ name: String, every step: TimeInterval = 0) throws -> Int {
+    private func readings(_ name: String, every step: TimeInterval = 0, from: TimeInterval = 0) throws
+        -> [ProstrationCalibration.Reading] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "csv"))
-        var detector = ProstrationDetector()
-        var count = 0
-        var next = 0.0
+        var out: [ProstrationCalibration.Reading] = []
+        var next = from
         for line in try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline).dropFirst() {
             let f = line.split(separator: ",").compactMap { Double($0) }
             guard f.count == 4, f[0] >= next else { continue }
             next = f[0] + step
-            if detector.feed(Vector3(x: Int(f[1]), y: Int(f[2]), z: Int(f[3])), at: f[0]) { count += 1 }
+            out.append(.init(time: f[0], value: Vector3(x: Int(f[1]), y: Int(f[2]), z: Int(f[3]))))
         }
-        return count
+        return out
+    }
+
+    private func count(_ readings: [ProstrationCalibration.Reading],
+                       detector: ProstrationDetector = ProstrationDetector()) -> Int {
+        var detector = detector
+        return readings.filter { detector.feed($0.value, at: $0.time) }.count
     }
 
     // MARK: - Real recordings (3 Nov 2026)
 
-    func testEightFullProstrationsAreMostlyFound() throws {
-        let count = try replay("prostrations-8")
-        XCTAssertTrue((5...8).contains(count), "found \(count) of 8")
+    func testEightFullProstrationsAreCounted() throws {
+        XCTAssertTrue((7...8).contains(count(try readings("prostrations-8"))))
     }
 
     func testThreeReadingsPerSecondAreEnough() throws {
-        let count = try replay("prostrations-8", every: 1.0 / 3)
-        XCTAssertTrue((5...8).contains(count), "found \(count) of 8")
+        XCTAssertTrue((6...8).contains(count(try readings("prostrations-8", every: 1.0 / 3))))
     }
 
     func testDeskRecordingsCountNoProstrations() throws {
-        for name in ["taps-15", "taps-20", "iphone-15-taps", "hold-3s"] {
-            XCTAssertEqual(try replay(name), 0, name)
+        for name in ["taps-15", "taps-20", "iphone-15-taps", "hold-3s", "wave-only"] {
+            XCTAssertEqual(count(try readings(name)), 0, name)
         }
     }
 
-    func testWavingCountsAtMostOne() throws {
-        XCTAssertLessThanOrEqual(try replay("wave-only"), 1)
+    func testCalibrationLearnsStandingPoseFromRecording() throws {
+        // On the recording the person stands still from 1.5 s to 4 s.
+        let result = try XCTUnwrap(ProstrationCalibration.calibrate(try readings("prostrations-8", from: 1.5),
+                                                                    standingUntil: 2.5))
+        XCTAssertTrue((7...8).contains(result.found), "found \(result.found)")
+        XCTAssertLessThan(result.detector.standing.angle(to: ProstrationDetector.defaultStanding), 20)
+        XCTAssertTrue((2...8).contains(result.detector.minGap))
     }
 
     // MARK: - Sequence
 
-    private let upright = ProstrationDetector.uprightPose
-    private let lying = ProstrationDetector.lyingPose
+    private let standing = ProstrationDetector.defaultStanding
+    private let floor = Vector3(x: -490, y: 60, z: -150)
 
-    private func run(_ poses: [Vector3], from start: TimeInterval = 0) -> Int {
+    private func run(_ poses: [Vector3]) -> Int {
         var detector = ProstrationDetector()
-        var count = 0
-        for (i, pose) in poses.enumerated() where detector.feed(pose, at: start + Double(i) * 0.3) {
-            count += 1
-        }
-        return count
+        return poses.enumerated().filter { detector.feed($0.element, at: Double($0.offset) * 0.3) }.count
     }
 
-    func testUprightThenLyingCountsOnce() {
-        XCTAssertEqual(run(Array(repeating: upright, count: 3) + Array(repeating: lying, count: 6)), 1)
+    private func repeated(_ pose: Vector3, seconds: Double) -> [Vector3] {
+        Array(repeating: pose, count: Int(seconds / 0.3))
     }
 
-    func testLyingWithoutStandingFirstDoesNotCount() {
-        XCTAssertEqual(run(Array(repeating: lying, count: 10)), 0)
+    func testLeavingStandingAndComingBackCountsOnce() {
+        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 4) + repeated(standing, seconds: 2)), 1)
     }
 
-    func testTwoProstrationsNeedStandingInBetween() {
-        let one = Array(repeating: upright, count: 3) + Array(repeating: lying, count: 4)
-        XCTAssertEqual(run(one + one), 2)
-        XCTAssertEqual(run(one + Array(repeating: lying, count: 6)), 1)
+    func testShortDipDoesNotCount() {
+        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 1) + repeated(standing, seconds: 2)), 0)
+    }
+
+    func testStayingDownDoesNotCount() {
+        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 20)), 0)
+    }
+
+    func testCalibrationIsSavedAndLoaded() {
+        let defaults = UserDefaults(suiteName: "ProstrationTests-calibration")!
+        defaults.removePersistentDomain(forName: "ProstrationTests-calibration")
+        ProstrationDetector(standing: Vector3(x: 1, y: 2, z: 3), minGap: 4.5).save(defaults)
+        let loaded = ProstrationDetector.saved(defaults)
+        XCTAssertEqual(loaded.standing, Vector3(x: 1, y: 2, z: 3))
+        XCTAssertEqual(loaded.minGap, 4.5)
     }
 
     // MARK: - Schedule

@@ -89,6 +89,10 @@ struct SettingsView: View {
                     DatePicker("Until", selection: timeBinding($prostrationEnd), displayedComponents: .hourAndMinute)
                 }
                 Stepper("Goal: \(prostrationGoal)", value: $prostrationGoal, in: 9...1080, step: 9)
+                NavigationLink("Calibrate to my prostrations") { CalibrationView() }
+                if FileManager.default.fileExists(atPath: RingManager.prostrationRecordingURL.path) {
+                    ShareLink("Share today's prostration recording", item: RingManager.prostrationRecordingURL)
+                }
                 LabeledContent("Now", value: ring.prostrationsActive ? "counting" : "off")
             } header: {
                 Text("Prostrations")
