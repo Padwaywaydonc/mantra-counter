@@ -119,10 +119,24 @@ enum ProstrationCalibration {
                        z: still.map(\.z).reduce(0, +) / n)
     }
 
-    /// Builds the detector from a calibration recording and counts the prostrations in it.
-    static func calibrate(_ readings: [Reading], standingUntil: TimeInterval) -> Result? {
-        guard let first = readings.first?.time,
-              let pose = standingPose(readings, from: first, to: first + standingUntil) else { return nil }
+    /// Builds the detector from a calibration recording. The still stand at the start is the
+    /// first guess for the standing pose; every other pose held still in the recording is tried
+    /// too, and the one whose count is closest to what was done wins (so a fidgety start, like
+    /// putting the phone away, no longer spoils it).
+    static func calibrate(_ readings: [Reading], standingUntil: TimeInterval, expected: Int = 5) -> Result? {
+        guard let first = readings.first?.time else { return nil }
+        var candidates: [Vector3] = []
+        if let pose = standingPose(readings, from: first, to: first + standingUntil) { candidates.append(pose) }
+        candidates += stillPoses(readings)
+        var best: Result?
+        for pose in candidates {
+            let result = run(readings, standing: pose)
+            if best == nil || abs(result.found - expected) < abs(best!.found - expected) { best = result }
+        }
+        return best
+    }
+
+    private static func run(_ readings: [Reading], standing pose: Vector3) -> Result {
         var detector = ProstrationDetector(standing: pose, minGap: 3.0)
         var times: [TimeInterval] = []
         for r in readings where detector.feed(r.value, at: r.time) { times.append(r.time) }
@@ -133,5 +147,31 @@ enum ProstrationCalibration {
         }
         detector.reset()
         return Result(detector: detector, found: times.count)
+    }
+
+    /// Hand poses held still for at least half a second, merged when within 25°.
+    static func stillPoses(_ readings: [Reading]) -> [Vector3] {
+        var poses: [(dir: Vector3, n: Int)] = []
+        var segment: [Reading] = []
+        func close() {
+            guard let a = segment.first, let b = segment.last, b.time - a.time >= 0.5 else { return }
+            let n = segment.count
+            let mean = Vector3(x: segment.map(\.value.x).reduce(0, +) / n, y: segment.map(\.value.y).reduce(0, +) / n,
+                               z: segment.map(\.value.z).reduce(0, +) / n)
+            if let i = poses.firstIndex(where: { $0.dir.angle(to: mean) < 25 }) {
+                poses[i].n += 1
+            } else {
+                poses.append((mean, 1))
+            }
+        }
+        for r in readings {
+            if let start = segment.first, r.value.angle(to: start.value) >= 20 {
+                close()
+                segment = []
+            }
+            segment.append(r)
+        }
+        close()
+        return poses.filter { $0.n >= 2 }.map(\.dir)
     }
 }
