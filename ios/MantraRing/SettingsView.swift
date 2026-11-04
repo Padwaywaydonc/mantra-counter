@@ -8,7 +8,6 @@ struct SettingsView: View {
     @AppStorage(Palette.key) private var palette = Palette.current
     @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
     @AppStorage(QuickTapDetector.gestureKey) private var gesture = QuickTapDetector.Gesture.double
-    @AppStorage(Chime.styleKey) private var sound = Chime.Style.bell
     @AppStorage(ProstrationLiveActivity.goalKey) private var prostrationGoal = ProstrationLiveActivity.defaultGoal
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
@@ -63,10 +62,6 @@ struct SettingsView: View {
                     Text("Off").tag(QuickTapDetector.Gesture.off)
                     Text("2 quick taps").tag(QuickTapDetector.Gesture.double)
                     Text("3 quick taps").tag(QuickTapDetector.Gesture.triple)
-                }
-                Picker("Sound", selection: $sound) {
-                    Text("Bell").tag(Chime.Style.bell)
-                    Text("Chukpi").tag(Chime.Style.chukpi)
                 }
                 Toggle("Show sitting time on the ring", isOn: $ringClock)
             } header: {

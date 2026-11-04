@@ -1,25 +1,15 @@
 import AVFoundation
 import UIKit
 
-/// Start and end signals for a meditation: a singing-bowl bell, or the chukpi
-/// (Korean Zen bamboo clapper: one clack to begin; three soft and three strong to end).
+/// Start and end signals for a meditation: a singing-bowl bell and soft vibrations.
 enum Chime {
-    enum Style: String, CaseIterable {
-        case bell, chukpi
-    }
-
-    static let styleKey = "meditationSound"
     static let vibrations = 3
     static let vibrationGap: TimeInterval = 0.9
 
     private static var player: AVAudioPlayer?
 
-    static var style: Style {
-        UserDefaults.standard.string(forKey: styleKey).flatMap(Style.init(rawValue:)) ?? .bell
-    }
-
-    static var startSoundFile: String { style == .chukpi ? "chukpi-start.wav" : "bell.wav" }
-    static var endSoundFile: String { style == .chukpi ? "chukpi-end.wav" : "bell.wav" }
+    static let startSoundFile = "bell.wav"
+    static let endSoundFile = "bell.wav"
 
     static func playStart() {
         play(startSoundFile)
