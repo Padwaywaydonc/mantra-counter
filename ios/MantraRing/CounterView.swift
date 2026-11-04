@@ -6,7 +6,13 @@ import SwiftUI
 struct CounterView: View {
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
-    @State private var meditating = false
+    @EnvironmentObject private var session: MeditationSession
+
+    /// The meditation screen shows while choosing or sitting; closing it cancels a choice.
+    private var meditating: Binding<Bool> {
+        Binding(get: { session.phase != .idle },
+                set: { if !$0 { session.cancelChoice() } })
+    }
 
     var body: some View {
         ZStack {
@@ -18,9 +24,13 @@ struct CounterView: View {
                     .foregroundStyle(Theme.dim)
                     .padding(.top, 8)
 
-                if ring.prostrationsActive || store.todayProstrations > 0 {
-                    prostrationRow.padding(.top, 14)
+                VStack(spacing: 18) {
+                    if ring.prostrationsActive || store.todayProstrations > 0 {
+                        prostrationRow
+                    }
+                    meditationRow
                 }
+                .padding(.top, 14)
 
                 Spacer()
 
@@ -47,7 +57,7 @@ struct CounterView: View {
                     correctionButton("minus", action: store.decrement)
                     correctionButton("plus", action: store.increment)
                 }
-                Text("hold, or tap the ring 3× quickly, for meditation")
+                Text(hintText)
                     .font(Theme.zen(12, weight: .light))
                     .foregroundStyle(Theme.faint)
                     .padding(.top, 16)
@@ -56,14 +66,14 @@ struct CounterView: View {
         }
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.8) {
-            meditating = true
+            session.requestStart(reason: "hold on screen")
         }
-        .onChange(of: ring.tripleTaps) {
-            guard !meditating else { return }
-            meditating = true
+        .fullScreenCover(isPresented: meditating) {
+            MeditationView().environmentObject(store).environmentObject(session)
         }
-        .fullScreenCover(isPresented: $meditating) {
-            MeditationView().environmentObject(store).environmentObject(ring)
+        // A new day: redraw so the counts restart at midnight even if nothing else changes.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            store.objectWillChange.send()
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -74,6 +84,34 @@ struct CounterView: View {
             }
         }
         .tint(Theme.dim)
+    }
+
+    private var hintText: String {
+        switch QuickTapDetector.saved {
+        case .off: "hold for meditation"
+        case .double: "hold, or tap the ring twice quickly, for meditation"
+        case .triple: "hold, or tap the ring 3× quickly, for meditation"
+        }
+    }
+
+    /// Today's meditation minutes, with ±5 for sittings without the app or started by accident.
+    private var meditationRow: some View {
+        HStack(spacing: 14) {
+            smallButton("minus") { store.adjustMeditation(minutes: -5) }
+            HStack(spacing: 6) {
+                Image(systemName: Theme.meditationIcon).font(.system(size: 14, weight: .light))
+                Text("\(store.todayMeditationMinutes) min")
+                    .font(Theme.zen(20, weight: .light))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(Theme.ink)
+            smallButton("plus") { store.adjustMeditation(minutes: 5) }
+        }
+        .overlay(alignment: .bottom) {
+            Text("meditation").font(Theme.zen(11, weight: .light)).foregroundStyle(Theme.dim)
+                .fixedSize().offset(y: 18)
+        }
+        .padding(.bottom, 14)
     }
 
     /// Today's prostrations with quick corrections; "counting" while detection runs.

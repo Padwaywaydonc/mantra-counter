@@ -43,14 +43,14 @@ enum ProstrationLiveActivity {
 
     private static func announceGoal() {
         if UIApplication.shared.applicationState == .active {
-            Chime.play()
+            Chime.playEnd()
             return
         }
         // In the background a notification is the only way to ring the bell.
         let content = UNMutableNotificationContent()
         content.title = "\(goal) prostrations"
         content.body = "Goal reached."
-        content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.soundFile))
+        content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.endSoundFile))
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: goalNotificationID, content: content, trigger: nil))
     }

@@ -8,6 +8,7 @@ struct MantraRingApp: App {
 
     @StateObject private var store: CounterStore
     @StateObject private var ring: RingManager
+    @StateObject private var session: MeditationSession
     @Environment(\.scenePhase) private var scenePhase
     /// Changing the palette rebuilds the views so every screen picks up the new colours.
     @AppStorage(Palette.key) private var palette = Palette.current
@@ -24,21 +25,29 @@ struct MantraRingApp: App {
         let threshold = saved > 0 ? saved : TapDetector.defaultThreshold
         let haptic = UIImpactFeedbackGenerator(style: .light)
         _store = StateObject(wrappedValue: store)
+        let session = MeditationSession(store: store)
+        _session = StateObject(wrappedValue: session)
         let source = UserDefaults.standard.string(forKey: Self.sourceKey)
             .flatMap(RingManager.Source.init(rawValue:)) ?? .ring
-        _ring = StateObject(wrappedValue: RingManager(source: source, threshold: threshold, onTap: {
+        let ring = RingManager(source: source, threshold: threshold, onTap: {
             store.increment()
             haptic.impactOccurred()
             MeditationLiveActivity.update(todayCount: store.todayCount)
-        }, onTripleTap: {
-            store.remove(TripleTapDetector.taps)
+            session.finishIfDue()
+        }, onGesture: { taps in
+            store.remove(taps)
             MeditationLiveActivity.update(todayCount: store.todayCount)
+            session.ringGesture()
         }, onProstration: {
             store.addProstration()
             haptic.impactOccurred()
             ProstrationLiveActivity.counted(store.todayProstrations)
-        }))
+            EventLog.log("prostration counted: \(store.todayProstrations)")
+        })
+        session.attach(ring)
+        _ring = StateObject(wrappedValue: ring)
         ProstrationSchedule.load().scheduleReminder()
+        EventLog.log("app launched")
     }
 
     var body: some Scene {
@@ -50,9 +59,13 @@ struct MantraRingApp: App {
             .tint(Theme.dim)
             .environmentObject(store)
             .environmentObject(ring)
+            .environmentObject(session)
             .preferredColorScheme(.dark)
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { ring.refreshProstrations() }
+                if phase == .active {
+                    ring.refreshProstrations()
+                    session.appBecameActive()
+                }
                 ProstrationLiveActivity.endIfIdle()
             }
             .onAppear { ring.onMotionTick = { ProstrationLiveActivity.endIfIdle() } }

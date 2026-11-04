@@ -7,6 +7,8 @@ struct SettingsView: View {
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
     @AppStorage(Palette.key) private var palette = Palette.current
     @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
+    @AppStorage(QuickTapDetector.gestureKey) private var gesture = QuickTapDetector.Gesture.double
+    @AppStorage(Chime.styleKey) private var sound = Chime.Style.bell
     @AppStorage(ProstrationLiveActivity.goalKey) private var prostrationGoal = ProstrationLiveActivity.defaultGoal
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
@@ -57,6 +59,15 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Start or end on the ring", selection: $gesture) {
+                    Text("Off").tag(QuickTapDetector.Gesture.off)
+                    Text("2 quick taps").tag(QuickTapDetector.Gesture.double)
+                    Text("3 quick taps").tag(QuickTapDetector.Gesture.triple)
+                }
+                Picker("Sound", selection: $sound) {
+                    Text("Bell").tag(Chime.Style.bell)
+                    Text("Chukpi").tag(Chime.Style.chukpi)
+                }
                 Toggle("Show sitting time on the ring", isOn: $ringClock)
             } header: {
                 Text("Meditation")
@@ -108,7 +119,7 @@ struct SettingsView: View {
             }
 
             Section {
-                LabeledContent("Triple taps seen", value: "\(ring.tripleTaps)")
+                LabeledContent("Meditation gestures seen", value: "\(ring.gestures)")
                 LabeledContent("Last tap gaps (s)",
                                value: ring.recentTapGaps.map { String(format: "%.2f", $0) }.joined(separator: " · "))
                 LabeledContent("Readings per second", value: "\(ring.readingsPerSecond)")
@@ -118,6 +129,7 @@ struct SettingsView: View {
                     Button("Record 30 seconds") { ring.record() }
                         .disabled(ring.state != .connected || source != .motion)
                 }
+                ShareLink("Share diagnostic log", item: EventLog.url)
                 if let url = ring.recordingURL, !ring.isRecording {
                     ShareLink("Share recording", item: url)
                 }

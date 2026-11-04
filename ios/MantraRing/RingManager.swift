@@ -47,7 +47,7 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var prostrationsActive = false
 
     /// Bumped on every triple tap on the ring; the UI starts or ends a meditation.
-    @Published private(set) var tripleTaps = 0
+    @Published private(set) var gestures = 0
     /// Diagnostics: seconds between the latest ring taps, newest first.
     @Published private(set) var recentTapGaps: [TimeInterval] = []
     private var lastRingTapAt: TimeInterval?
@@ -66,7 +66,8 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private let onTap: () -> Void
-    private let onTripleTap: () -> Void
+    /// The meditation gesture, with how many taps it used (they are taken back off the count).
+    private let onGesture: (Int) -> Void
     private let onProstration: () -> Void
     /// Called on every motion reading while prostrations are counted (keeps time-outs running).
     var onMotionTick: (() -> Void)?
@@ -77,7 +78,7 @@ final class RingManager: NSObject, ObservableObject {
     private var writeChar: CBCharacteristic?
     private var detector = TapDetector()
     private var tasbih = TasbihCounter(last: UserDefaults.standard.object(forKey: TasbihCounter.storageKey) as? Int)
-    private var tripleTap = TripleTapDetector()
+    private var quickTap = QuickTapDetector(gesture: QuickTapDetector.saved)
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
@@ -88,11 +89,11 @@ final class RingManager: NSObject, ObservableObject {
     private var recordingStart = Date()
     private var searchRetry: Timer?
 
-    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onTripleTap: @escaping () -> Void,
+    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onGesture: @escaping (Int) -> Void,
          onProstration: @escaping () -> Void) {
         self.source = source
         self.onTap = onTap
-        self.onTripleTap = onTripleTap
+        self.onGesture = onGesture
         self.onProstration = onProstration
         super.init()
         detector.threshold = threshold
@@ -304,16 +305,18 @@ final class RingManager: NSObject, ObservableObject {
             UserDefaults.standard.set(total, forKey: TasbihCounter.storageKey)
             guard source == .ring else { return }
             for _ in 0..<taps { onTap() }
-            // Only a single live tap can be part of a triple tap; a batch is offline catch-up.
+            if taps > 1 { EventLog.log("ring caught up \(taps) taps (total \(total))") }
+            // Only a single live tap can be part of the gesture; a batch is offline catch-up.
             if taps == 1 {
                 let now = ProcessInfo.processInfo.systemUptime
                 if let last = lastRingTapAt {
                     recentTapGaps = Array(([now - last] + recentTapGaps).prefix(6))
                 }
                 lastRingTapAt = now
-                if tripleTap.tap(at: now) {
-                    onTripleTap()
-                    tripleTaps += 1
+                quickTap.gesture = QuickTapDetector.saved
+                if quickTap.tap(at: now) {
+                    gestures += 1
+                    onGesture(quickTap.gesture.taps)
                 }
             }
         } else if pollingNeeded, let reading = RingPacket.accelerometer(from: data) {
@@ -377,6 +380,7 @@ extension RingManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        EventLog.log("ring connected")
         peripheral.discoverServices([UUIDs.service])
     }
 
@@ -385,6 +389,7 @@ extension RingManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        EventLog.log("ring disconnected\(error.map { ": \($0.localizedDescription)" } ?? "")")
         stopPolling()
         guard ring?.identifier == peripheral.identifier else { return }
         connect(peripheral)

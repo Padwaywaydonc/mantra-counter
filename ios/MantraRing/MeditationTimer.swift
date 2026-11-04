@@ -48,9 +48,9 @@ final class MeditationTimer: ObservableObject {
         if notifies { scheduleNotification(after: duration) }
     }
 
-    func stop() {
+    func stop(cancelNotification: Bool = true) {
         endDate = nil
-        guard notifies else { return }
+        guard notifies, cancelNotification else { return }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
     }
 
@@ -65,7 +65,7 @@ final class MeditationTimer: ObservableObject {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "Meditation complete"
-            content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.soundFile))
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.endSoundFile))
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
         }
