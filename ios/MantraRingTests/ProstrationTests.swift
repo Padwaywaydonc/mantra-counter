@@ -50,7 +50,8 @@ final class ProstrationTests: XCTestCase {
     // MARK: - Sequence
 
     private let standing = ProstrationDetector.defaultStanding
-    private let floor = Vector3(x: -490, y: 60, z: -150)
+    // Hands on the floor, a pose from the recording (about 74° from standing).
+    private let floor = Vector3(x: -281, y: -160, z: 425)
 
     private func run(_ poses: [Vector3]) -> Int {
         var detector = ProstrationDetector()
