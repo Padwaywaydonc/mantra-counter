@@ -158,7 +158,7 @@ final class MeditationSession: NSObject, ObservableObject {
     private func postChoiceNotification() {
         let content = UNMutableNotificationContent()
         content.title = "Meditation"
-        content.body = "\(minutes) min starts in 10 s. Hold to choose another time."
+        content.body = "\(minutes) min starts in 10 s. Press and hold this to choose 10, 20 or 30 min."
         content.sound = .default
         content.categoryIdentifier = Self.category
         content.interruptionLevel = .timeSensitive
