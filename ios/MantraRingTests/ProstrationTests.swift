@@ -22,14 +22,15 @@ final class ProstrationTests: XCTestCase {
         return readings.filter { detector.feed($0.value, at: $0.time) }.count
     }
 
-    // MARK: - Real recordings (3 Nov 2026)
+    // MARK: - Real recordings
 
-    func testEightFullProstrationsAreCounted() throws {
-        XCTAssertTrue((7...8).contains(count(try readings("prostrations-8"))))
+    /// 108 Korean prostrations on 5 Nov 2026 (palms down, then palms up on the floor).
+    func testDefaultPosesCountTheMorningSession() throws {
+        XCTAssertTrue((98...110).contains(count(try readings("prostrations-108"))))
     }
 
     func testThreeReadingsPerSecondAreEnough() throws {
-        XCTAssertTrue((6...8).contains(count(try readings("prostrations-8", every: 1.0 / 3))))
+        XCTAssertTrue((95...110).contains(count(try readings("prostrations-108", every: 1.0 / 3))))
     }
 
     func testDeskRecordingsCountNoProstrations() throws {
@@ -38,20 +39,26 @@ final class ProstrationTests: XCTestCase {
         }
     }
 
-    func testCalibrationLearnsStandingPoseFromRecording() throws {
-        // On the recording the person stands still from 1.5 s to 4 s.
-        let result = try XCTUnwrap(ProstrationCalibration.calibrate(try readings("prostrations-8", from: 1.5),
-                                                                    standingUntil: 2.5))
-        XCTAssertTrue((7...8).contains(result.found), "found \(result.found)")
-        XCTAssertLessThan(result.detector.standing.angle(to: ProstrationDetector.defaultStanding), 20)
-        XCTAssertTrue((2...8).contains(result.detector.minGap))
+    func testCalibrationOnFirstFiveCountsTheWholeSession() throws {
+        let all = try readings("prostrations-108")
+        let firstFive = all.filter { $0.time <= 63 }   // the first five end about a minute in
+        let result = try XCTUnwrap(ProstrationCalibration.calibrate(firstFive, expected: 5))
+        XCTAssertEqual(result.found, 5)
+        XCTAssertTrue((98...110).contains(count(all, detector: result.detector)))
+    }
+
+    func testCalibrationLearnsADifferentStyle() throws {
+        // 3 Nov: a different style and ring position; the palms never turn up.
+        let all = try readings("prostrations-8")
+        let result = try XCTUnwrap(ProstrationCalibration.calibrate(all.filter { $0.time <= 60 }, expected: 5))
+        XCTAssertTrue((7...9).contains(count(all, detector: result.detector)))
     }
 
     // MARK: - Sequence
 
-    private let standing = ProstrationDetector.defaultStanding
-    // Hands on the floor, a pose from the recording (about 74° from standing).
-    private let floor = Vector3(x: -281, y: -160, z: 425)
+    private let a = ProstrationDetector.defaultA
+    private let b = ProstrationDetector.defaultB
+    private let between = Vector3(x: -511, y: 97, z: -61)
 
     private func run(_ poses: [Vector3]) -> Int {
         var detector = ProstrationDetector()
@@ -62,24 +69,25 @@ final class ProstrationTests: XCTestCase {
         Array(repeating: pose, count: Int(seconds / 0.3))
     }
 
-    func testLeavingStandingAndComingBackCountsOnce() {
-        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 4) + repeated(standing, seconds: 2)), 1)
+    func testPalmsDownThenUpCountsOnce() {
+        XCTAssertEqual(run(repeated(between, seconds: 2) + repeated(a, seconds: 1) + repeated(b, seconds: 1)), 1)
     }
 
-    func testShortDipDoesNotCount() {
-        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 1) + repeated(standing, seconds: 2)), 0)
+    func testPalmsUpWithoutDownFirstDoesNotCount() {
+        XCTAssertEqual(run(repeated(between, seconds: 2) + repeated(b, seconds: 3)), 0)
     }
 
-    func testStayingDownDoesNotCount() {
-        XCTAssertEqual(run(repeated(standing, seconds: 2) + repeated(floor, seconds: 20)), 0)
+    func testTooSlowDoesNotCount() {
+        XCTAssertEqual(run(repeated(a, seconds: 1) + repeated(between, seconds: 8) + repeated(b, seconds: 1)), 0)
     }
 
     func testCalibrationIsSavedAndLoaded() {
         let defaults = UserDefaults(suiteName: "ProstrationTests-calibration")!
         defaults.removePersistentDomain(forName: "ProstrationTests-calibration")
-        ProstrationDetector(standing: Vector3(x: 1, y: 2, z: 3), minGap: 4.5).save(defaults)
+        ProstrationDetector(poseA: Vector3(x: 1, y: 2, z: 3), poseB: Vector3(x: 4, y: 5, z: 6), minGap: 4.5).save(defaults)
         let loaded = ProstrationDetector.saved(defaults)
-        XCTAssertEqual(loaded.standing, Vector3(x: 1, y: 2, z: 3))
+        XCTAssertEqual(loaded.poseA, Vector3(x: 1, y: 2, z: 3))
+        XCTAssertEqual(loaded.poseB, Vector3(x: 4, y: 5, z: 6))
         XCTAssertEqual(loaded.minGap, 4.5)
     }
 

@@ -2,47 +2,50 @@ import Foundation
 
 /// Counts full prostrations from the ring's accelerometer.
 ///
-/// The ring only feels which way gravity pulls, so a prostration is: leave the *standing*
-/// hand pose for a while (kneeling, lying, getting up), then come back to it. One return
-/// counts once, and never sooner than `minGap` after the last count.
+/// The ring only feels which way gravity pulls on the hand. A prostration is counted when
+/// the hand holds pose A and then, within a few seconds, pose B. For a Korean bow these are
+/// palms down on the floor, then palms turned up: the hand turns over, which walking or
+/// sitting never does. Both poses depend on how the ring sits on the finger and on the
+/// person's style, so calibration learns them from a few prostrations.
 ///
-/// Why not the lying pose: on the way down and up the hand passes three or four poses,
-/// and counting a pose re-armed on the way counted one prostration many times (seen on
-/// 4 Nov: ~150 for 108). Recording of 8 full prostrations: 8 counted (7 at 3 readings/s),
-/// none in the tap, waving and hold recordings.
+/// Recording of 108 prostrations (5 Nov 2026): 102 counted with the calibrated poses
+/// (the previous "leave and return to standing" rule found 81), 1 false count in the
+/// hour after. None in the tap, waving and hold recordings.
 struct ProstrationDetector {
-    static let defaultStanding = Vector3(x: -359, y: 334, z: 55)
-    static let standingKey = "prostrationStanding"
+    static let defaultA = Vector3(x: -115, y: -117, z: -492)   // palms down
+    static let defaultB = Vector3(x: -53, y: -110, z: 525)     // palms up
+    static let posesKey = "prostrationPoses"
     static let minGapKey = "prostrationMinGap"
 
-    /// The standing hand pose; set by calibration.
-    var standing: Vector3
-    /// Within this angle of standing counts as standing again.
+    var poseA: Vector3
+    var poseB: Vector3
+    /// Within this angle counts as holding a pose.
     var nearAngle = 35.0
-    /// Beyond this angle the hand has left standing.
-    var farAngle = 60.0
-    /// Time away from standing before a return counts (a real prostration takes seconds).
-    var awayMinimum: TimeInterval = 2.0
-    /// Standing has to hold this long.
-    var backHold: TimeInterval = 0.3
+    /// A pose has to be held this long.
+    var hold: TimeInterval = 0.2
+    /// B must follow A within this time.
+    var within: TimeInterval = 6
     /// Never two counts closer than this.
-    var minGap: TimeInterval
+    var minGap: TimeInterval = 3
 
-    private var away = false
-    private var awaySince: TimeInterval?
-    private var backSince: TimeInterval?
+    private var lastA: TimeInterval?
+    private var aSince: TimeInterval?
+    private var bSince: TimeInterval?
     private var lastCount = -TimeInterval.infinity
 
-    init(standing: Vector3 = ProstrationDetector.defaultStanding, minGap: TimeInterval = 3.0) {
-        self.standing = standing
+    init(poseA: Vector3 = ProstrationDetector.defaultA, poseB: Vector3 = ProstrationDetector.defaultB,
+         minGap: TimeInterval = 3) {
+        self.poseA = poseA
+        self.poseB = poseB
         self.minGap = minGap
     }
 
     /// The calibrated detector (or the defaults).
     static func saved(_ defaults: UserDefaults = .standard) -> ProstrationDetector {
         var detector = ProstrationDetector()
-        if let v = defaults.array(forKey: standingKey) as? [Int], v.count == 3 {
-            detector.standing = Vector3(x: v[0], y: v[1], z: v[2])
+        if let v = defaults.array(forKey: posesKey) as? [Int], v.count == 6 {
+            detector.poseA = Vector3(x: v[0], y: v[1], z: v[2])
+            detector.poseB = Vector3(x: v[3], y: v[4], z: v[5])
         }
         let gap = defaults.double(forKey: minGapKey)
         if gap > 0 { detector.minGap = gap }
@@ -50,39 +53,34 @@ struct ProstrationDetector {
     }
 
     func save(_ defaults: UserDefaults = .standard) {
-        defaults.set([standing.x, standing.y, standing.z], forKey: Self.standingKey)
+        defaults.set([poseA.x, poseA.y, poseA.z, poseB.x, poseB.y, poseB.z], forKey: Self.posesKey)
         defaults.set(minGap, forKey: Self.minGapKey)
     }
 
     mutating func reset() {
-        away = false
-        awaySince = nil
-        backSince = nil
+        lastA = nil
+        aSince = nil
+        bSince = nil
     }
 
     /// Returns true when this reading completes a prostration.
     mutating func feed(_ reading: Vector3, at time: TimeInterval) -> Bool {
-        let angle = reading.angle(to: standing)
-        guard away else {
-            if angle > farAngle {
-                let since = awaySince ?? time
-                awaySince = since
-                if time - since >= awayMinimum { away = true; backSince = nil }
-            } else {
-                awaySince = nil
-            }
+        if reading.angle(to: poseA) < nearAngle {
+            let since = aSince ?? time
+            aSince = since
+            if time - since >= hold { lastA = time }
+        } else {
+            aSince = nil
+        }
+        guard reading.angle(to: poseB) < nearAngle else {
+            bSince = nil
             return false
         }
-        guard angle < nearAngle else {
-            backSince = nil
-            return false
-        }
-        let since = backSince ?? time
-        backSince = since
-        guard time - since >= backHold, time - lastCount >= minGap else { return false }
+        let since = bSince ?? time
+        bSince = since
+        guard time - since >= hold, let a = lastA, time - a <= within, time - lastCount >= minGap else { return false }
         lastCount = time
-        away = false
-        awaySince = nil
+        lastA = nil
         return true
     }
 }
@@ -97,8 +95,8 @@ extension Vector3 {
     }
 }
 
-/// Learns one person's way of prostrating: stand still a few seconds (the standing pose),
-/// then do a few prostrations (their pace sets the minimum gap).
+/// Learns one person's prostrations from a recording of a few: which two held hand poses
+/// follow each other once per prostration.
 enum ProstrationCalibration {
     struct Reading {
         let time: TimeInterval
@@ -110,56 +108,37 @@ enum ProstrationCalibration {
         let found: Int
     }
 
-    /// Average of the readings in the still stand at the start.
-    static func standingPose(_ readings: [Reading], from start: TimeInterval, to end: TimeInterval) -> Vector3? {
-        let still = readings.filter { $0.time >= start && $0.time <= end }.map(\.value)
-        guard still.count >= 3 else { return nil }
-        let n = still.count
-        return Vector3(x: still.map(\.x).reduce(0, +) / n, y: still.map(\.y).reduce(0, +) / n,
-                       z: still.map(\.z).reduce(0, +) / n)
-    }
-
-    /// Builds the detector from a calibration recording. The still stand at the start is the
-    /// first guess for the standing pose; every other pose held still in the recording is tried
-    /// too, and the one whose count is closest to what was done wins (so a fidgety start, like
-    /// putting the phone away, no longer spoils it).
-    static func calibrate(_ readings: [Reading], standingUntil: TimeInterval, expected: Int = 5) -> Result? {
-        guard let first = readings.first?.time else { return nil }
-        var candidates: [Vector3] = []
-        if let pose = standingPose(readings, from: first, to: first + standingUntil) { candidates.append(pose) }
-        candidates += stillPoses(readings)
-        var best: Result?
-        for pose in candidates {
-            let result = run(readings, standing: pose)
-            if best == nil || abs(result.found - expected) < abs(best!.found - expected) { best = result }
+    /// Picks the pose pair whose count matches what was done. Only poses held about once
+    /// per prostration are candidates; among equal matches the most often held, most
+    /// different pair wins (fitting a pair to few prostrations otherwise overfits).
+    static func calibrate(_ readings: [Reading], expected: Int) -> Result? {
+        let poses = stillPoses(readings).filter { $0.count >= max(2, expected - 1) }
+        var best: (key: (Int, Int, Double), result: Result)?
+        for a in poses {
+            for b in poses where a.pose != b.pose && a.pose.angle(to: b.pose) >= 90 {
+                var detector = ProstrationDetector(poseA: a.pose, poseB: b.pose)
+                let found = readings.filter { detector.feed($0.value, at: $0.time) }.count
+                let key = (abs(found - expected), -(a.count + b.count), -a.pose.angle(to: b.pose))
+                if best == nil || key < best!.key {
+                    detector.reset()
+                    best = (key, Result(detector: detector, found: found))
+                }
+            }
         }
-        return best
+        return best?.result
     }
 
-    private static func run(_ readings: [Reading], standing pose: Vector3) -> Result {
-        var detector = ProstrationDetector(standing: pose, minGap: 3.0)
-        var times: [TimeInterval] = []
-        for r in readings where detector.feed(r.value, at: r.time) { times.append(r.time) }
-        let gaps = zip(times.dropFirst(), times).map { $0 - $1 }.sorted()
-        if !gaps.isEmpty {
-            // Half the typical pace, so a quick one still counts but a double never does.
-            detector.minGap = min(8, max(2, gaps[gaps.count / 2] / 2))
-        }
-        detector.reset()
-        return Result(detector: detector, found: times.count)
-    }
-
-    /// Hand poses held still for at least half a second, merged when within 25°.
-    static func stillPoses(_ readings: [Reading]) -> [Vector3] {
-        var poses: [(dir: Vector3, n: Int)] = []
+    /// Hand poses held still for at least 0.3 s, merged when within 25°, with how often held.
+    static func stillPoses(_ readings: [Reading]) -> [(pose: Vector3, count: Int)] {
+        var poses: [(pose: Vector3, count: Int)] = []
         var segment: [Reading] = []
         func close() {
-            guard let a = segment.first, let b = segment.last, b.time - a.time >= 0.5 else { return }
+            guard let first = segment.first, let last = segment.last, last.time - first.time >= 0.3 else { return }
             let n = segment.count
             let mean = Vector3(x: segment.map(\.value.x).reduce(0, +) / n, y: segment.map(\.value.y).reduce(0, +) / n,
                                z: segment.map(\.value.z).reduce(0, +) / n)
-            if let i = poses.firstIndex(where: { $0.dir.angle(to: mean) < 25 }) {
-                poses[i].n += 1
+            if let i = poses.firstIndex(where: { $0.pose.angle(to: mean) < 25 }) {
+                poses[i].count += 1
             } else {
                 poses.append((mean, 1))
             }
@@ -172,6 +151,6 @@ enum ProstrationCalibration {
             segment.append(r)
         }
         close()
-        return poses.filter { $0.n >= 2 }.map(\.dir)
+        return poses
     }
 }

@@ -85,8 +85,7 @@ struct CalibrationView: View {
         // The stand is measured from the moment the first cue sounded.
         let firstTime = readings.first?.time ?? 0
         let fromCue = readings.filter { $0.time - firstTime >= Self.readySeconds }
-        let result = ProstrationCalibration.calibrate(fromCue, standingUntil: Self.standSeconds,
-                                                      expected: Self.prostrations)
+        let result = ProstrationCalibration.calibrate(fromCue, expected: Self.prostrations)
         let found = result?.found ?? 0
         let saved = result != nil && abs(found - Self.prostrations) <= 1
         if saved, let result { result.detector.save() }
