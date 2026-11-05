@@ -43,15 +43,19 @@ final class ProstrationTests: XCTestCase {
         let all = try readings("prostrations-108")
         let firstFive = all.filter { $0.time <= 63 }   // the first five end about a minute in
         let result = try XCTUnwrap(ProstrationCalibration.calibrate(firstFive, expected: 5))
-        XCTAssertEqual(result.found, 5)
-        XCTAssertTrue((98...110).contains(count(all, detector: result.detector)))
+        let total = count(all, detector: result.detector)
+        let poses = "\(result.detector.poseA) -> \(result.detector.poseB)"
+        XCTAssertEqual(result.found, 5, poses)
+        XCTAssertTrue((98...110).contains(total), "whole session \(total), poses \(poses)")
     }
 
     func testCalibrationLearnsADifferentStyle() throws {
         // 3 Nov: a different style and ring position; the palms never turn up.
         let all = try readings("prostrations-8")
         let result = try XCTUnwrap(ProstrationCalibration.calibrate(all.filter { $0.time <= 60 }, expected: 5))
-        XCTAssertTrue((7...9).contains(count(all, detector: result.detector)))
+        let total = count(all, detector: result.detector)
+        XCTAssertTrue((7...9).contains(total),
+                      "found \(result.found) in window, \(total) overall, \(result.detector.poseA) -> \(result.detector.poseB)")
     }
 
     // MARK: - Sequence
