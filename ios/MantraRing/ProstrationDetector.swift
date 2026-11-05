@@ -61,6 +61,7 @@ struct ProstrationDetector {
         lastA = nil
         aSince = nil
         bSince = nil
+        bSince = nil
     }
 
     /// Returns true when this reading completes a prostration.
