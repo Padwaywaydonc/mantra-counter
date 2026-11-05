@@ -39,6 +39,11 @@ struct MantraRingApp: App {
             MeditationLiveActivity.update(todayCount: store.todayCount)
             session.ringGesture()
         }, onProstration: {
+            // Sitting still with hands moving now and then is not prostrating.
+            guard !session.isSitting else {
+                EventLog.log("prostration ignored while sitting")
+                return
+            }
             store.addProstration()
             haptic.impactOccurred()
             ProstrationLiveActivity.counted(store.todayProstrations)

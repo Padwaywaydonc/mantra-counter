@@ -7,7 +7,7 @@ struct SettingsView: View {
     @AppStorage(MantraRingApp.sourceKey) private var source = RingManager.Source.ring
     @AppStorage(Palette.key) private var palette = Palette.current
     @AppStorage(MeditationTimer.ringClockKey) private var ringClock = false
-    @AppStorage(QuickTapDetector.gestureKey) private var gesture = QuickTapDetector.Gesture.double
+    @AppStorage(QuickTapDetector.gestureKey) private var gesture = QuickTapDetector.Gesture.triple
     @AppStorage(ProstrationLiveActivity.goalKey) private var prostrationGoal = ProstrationLiveActivity.defaultGoal
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
@@ -58,7 +58,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Start or end on the ring", selection: $gesture) {
+                Picker("Start on the ring", selection: $gesture) {
                     Text("Off").tag(QuickTapDetector.Gesture.off)
                     Text("2 quick taps").tag(QuickTapDetector.Gesture.double)
                     Text("3 quick taps").tag(QuickTapDetector.Gesture.triple)

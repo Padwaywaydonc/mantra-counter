@@ -11,6 +11,7 @@ enum ProstrationLiveActivity {
     static let defaultGoal = 108
     static let idleTimeout: TimeInterval = 120
     private static let goalNotificationID = "prostration-goal"
+    private static let progressNotificationID = "prostration-progress"
 
     private static var activity: Activity<ProstrationAttributes>?
     private static var lastProstrationAt = Date.distantPast
@@ -31,12 +32,27 @@ enum ProstrationLiveActivity {
             activity = try? Activity.request(attributes: ProstrationAttributes(goal: goal),
                                              content: ActivityContent(state: state, staleDate: stale))
         }
+        if UIApplication.shared.applicationState != .active { showProgressNotification(count) }
         if count == goal { announceGoal() }
+    }
+
+    /// With the phone locked a Live Activity cannot be started (iOS allows that only in the
+    /// foreground), so a silent notification shows the count and is replaced on every count.
+    private static func showProgressNotification(_ count: Int) {
+        let content = UNMutableNotificationContent()
+        content.title = "Prostrations"
+        content.body = "\(count) / \(goal)"
+        content.sound = nil
+        content.interruptionLevel = .passive
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: progressNotificationID, content: content, trigger: nil))
     }
 
     /// Ends the lock-screen progress once nothing has been counted for a while.
     static func endIfIdle() {
-        guard let activity, Date().timeIntervalSince(lastProstrationAt) > idleTimeout else { return }
+        guard Date().timeIntervalSince(lastProstrationAt) > idleTimeout else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [progressNotificationID])
+        guard let activity else { return }
         self.activity = nil
         Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }

@@ -27,7 +27,7 @@ struct QuickTapDetector {
     }
 
     static var saved: Gesture {
-        UserDefaults.standard.string(forKey: gestureKey).flatMap(Gesture.init(rawValue:)) ?? .double
+        UserDefaults.standard.string(forKey: gestureKey).flatMap(Gesture.init(rawValue:)) ?? .triple
     }
 
     /// Returns true when this tap completes the gesture.

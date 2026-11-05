@@ -52,15 +52,18 @@ final class MeditationSession: NSObject, ObservableObject {
 
     // MARK: - Starting
 
-    /// The ring gesture: open the choice, start right away while choosing, end while sitting.
+    /// The ring gesture: open the choice, or start right away while choosing. It never ends a
+    /// sitting: that happened by accident too often; the time or the End button ends it.
     func ringGesture() {
         EventLog.log("ring gesture in phase \(phase)")
         switch phase {
         case .idle: requestStart(reason: "ring gesture")
         case .choosing: begin(reason: "ring gesture while choosing")
-        case .sitting: stop(reason: "ring gesture")
+        case .sitting: EventLog.log("ring gesture ignored while sitting")
         }
     }
+
+    var isSitting: Bool { phase == .sitting }
 
     /// Opens the 10 s choice. On screen the picker shows; when locked a notification with
     /// duration buttons appears at once and the last duration starts after the countdown.
