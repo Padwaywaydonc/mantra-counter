@@ -83,9 +83,9 @@ struct CalibrationView: View {
         let readings = ring.stopCalibration()
         save(readings)
         // The stand is measured from the moment the first cue sounded.
-        let readyOffset = Self.readySeconds
-        let fromCue = readings.drop { readings.first.map { r in $0.time - r.time < readyOffset } ?? false }
-        let result = ProstrationCalibration.calibrate(Array(fromCue), standingUntil: Self.standSeconds,
+        let firstTime = readings.first?.time ?? 0
+        let fromCue = readings.filter { $0.time - firstTime >= Self.readySeconds }
+        let result = ProstrationCalibration.calibrate(fromCue, standingUntil: Self.standSeconds,
                                                       expected: Self.prostrations)
         let found = result?.found ?? 0
         let saved = result != nil && abs(found - Self.prostrations) <= 1
