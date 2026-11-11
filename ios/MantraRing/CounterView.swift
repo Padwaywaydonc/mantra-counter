@@ -7,6 +7,21 @@ struct CounterView: View {
     @EnvironmentObject private var store: CounterStore
     @EnvironmentObject private var ring: RingManager
     @EnvironmentObject private var session: MeditationSession
+    @State private var editing: EditedValue?
+    @State private var typed = ""
+
+    /// A number on this screen that can be typed in after tapping it.
+    private enum EditedValue: String, Identifiable {
+        case mantras, prostrations, minutes
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .mantras: "Mantras today"
+            case .prostrations: "Prostrations today"
+            case .minutes: "Meditation minutes today"
+            }
+        }
+    }
 
     /// The meditation screen shows while choosing or sitting; closing it cancels a choice.
     private var meditating: Binding<Bool> {
@@ -44,6 +59,7 @@ struct CounterView: View {
                             .foregroundStyle(Theme.ink)
                             .contentTransition(.numericText())
                             .animation(.easeOut(duration: 0.2), value: store.todayCount)
+                            .onTapGesture { edit(.mantras) }
                         Text(roundsText)
                             .font(Theme.zen(15, weight: .light))
                             .foregroundStyle(Theme.dim)
@@ -84,6 +100,32 @@ struct CounterView: View {
             }
         }
         .tint(Theme.dim)
+        .alert(editing?.title ?? "", isPresented: Binding(get: { editing != nil },
+                                                         set: { if !$0 { editing = nil } })) {
+            TextField("0", text: $typed).keyboardType(.numberPad)
+            Button("Save") { saveTyped() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func edit(_ value: EditedValue) {
+        switch value {
+        case .mantras: typed = "\(store.todayCount)"
+        case .prostrations: typed = "\(store.todayProstrations)"
+        case .minutes: typed = "\(store.todayMeditationMinutes)"
+        }
+        editing = value
+    }
+
+    private func saveTyped() {
+        defer { editing = nil }
+        guard let value = Int(typed.filter(\.isNumber)), let editing else { return }
+        switch editing {
+        case .mantras: store.setTodayCount(value)
+        case .prostrations: store.setTodayProstrations(value)
+        case .minutes: store.setTodayMeditation(minutes: value)
+        }
+        EventLog.log("typed \(editing.rawValue) = \(value)")
     }
 
     private var hintText: String {
@@ -104,6 +146,8 @@ struct CounterView: View {
                     .font(Theme.zen(20, weight: .light))
                     .monospacedDigit()
             }
+            .contentShape(Rectangle())
+            .onTapGesture { edit(.minutes) }
             .foregroundStyle(Theme.ink)
             smallButton("plus") { store.adjustMeditation(minutes: 5) }
         }
@@ -124,6 +168,8 @@ struct CounterView: View {
                     .font(Theme.zen(22, weight: .light))
                     .monospacedDigit()
             }
+            .contentShape(Rectangle())
+            .onTapGesture { edit(.prostrations) }
             .foregroundStyle(Theme.ink)
             smallButton("plus", action: store.addProstration)
         }

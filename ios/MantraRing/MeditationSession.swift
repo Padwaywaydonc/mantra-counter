@@ -18,7 +18,7 @@ final class MeditationSession: NSObject, ObservableObject {
     private static let choiceNotificationID = "meditation-choice"
     private static let startNotificationID = "meditation-start"
     private static let category = "meditation-choice"
-    static let quickChoices = [10, 20, 30]
+    static let quickChoices = MeditationTimer.choices
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var countAtStart = 0
@@ -161,7 +161,7 @@ final class MeditationSession: NSObject, ObservableObject {
     private func postChoiceNotification() {
         let content = UNMutableNotificationContent()
         content.title = "Meditation"
-        content.body = "\(minutes) min starts in 10 s. Press and hold this to choose 10, 20 or 30 min."
+        content.body = "\(minutes) min starts in 10 s. Press and hold this to choose another time."
         content.sound = .default
         content.categoryIdentifier = Self.category
         content.interruptionLevel = .timeSensitive

@@ -75,6 +75,11 @@ final class CounterStore: ObservableObject {
     /// Takes over a count from elsewhere, e.g. the ring's own total.
     func setTodayCount(_ count: Int) { updateToday { $0.count = max(0, count) } }
 
+    /// Typed-in totals for today, e.g. after prostrating or sitting without the ring.
+    func setTodayProstrations(_ count: Int) { updateToday { $0.prostrations = max(0, count) } }
+
+    func setTodayMeditation(minutes: Int) { updateToday { $0.meditationMinutes = max(0, minutes) } }
+
     /// Corrects today's meditation minutes (never below zero).
     func adjustMeditation(minutes: Int) { updateToday { $0.meditationMinutes = max(0, $0.meditationMinutes + minutes) } }
 

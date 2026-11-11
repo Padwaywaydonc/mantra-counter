@@ -106,4 +106,17 @@ final class CounterStoreTests: XCTestCase {
         store.setTodayCount(352)
         XCTAssertEqual(store.todayCount, 352)
     }
+
+    func testTypedInTotalsReplaceTodaysValues() {
+        let store = makeStore()
+        store.addProstration()
+        store.setTodayProstrations(54)
+        store.setTodayMeditation(minutes: 25)
+        XCTAssertEqual(store.todayProstrations, 54)
+        XCTAssertEqual(store.todayMeditationMinutes, 25)
+        store.setTodayProstrations(-3)
+        store.setTodayMeditation(minutes: -1)
+        XCTAssertEqual(store.todayProstrations, 0)
+        XCTAssertEqual(store.todayMeditationMinutes, 0)
+    }
 }

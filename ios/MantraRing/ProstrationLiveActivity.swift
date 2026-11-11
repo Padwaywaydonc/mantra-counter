@@ -37,13 +37,14 @@ enum ProstrationLiveActivity {
     }
 
     /// With the phone locked a Live Activity cannot be started (iOS allows that only in the
-    /// foreground), so a silent notification shows the count and is replaced on every count.
+    /// foreground), so a notification shows the count and is replaced on every count. It has
+    /// no sound but lights the screen, so the count can be seen at a glance.
     private static func showProgressNotification(_ count: Int) {
         let content = UNMutableNotificationContent()
         content.title = "Prostrations"
         content.body = "\(count) / \(goal)"
         content.sound = nil
-        content.interruptionLevel = .passive
+        content.interruptionLevel = .active
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: progressNotificationID, content: content, trigger: nil))
     }
