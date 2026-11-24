@@ -10,24 +10,55 @@ struct HistoryView: View {
                 Text("No history yet").font(Theme.zen(17, weight: .light)).foregroundStyle(Theme.dim)
             }
             ForEach(Array(store.days.enumerated()), id: \.element.id) { index, day in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Self.label(for: day.day))
-                        .font(Theme.zen(17, weight: .light))
-                    Spacer()
-                    Text("\(day.count)")
-                        .font(Theme.zen(22, weight: .light))
-                        .monospacedDigit()
-                    Text(day.count == 1 ? "mantra" : "mantras")
-                        .font(Theme.zen(13, weight: .light))
-                        .foregroundStyle(Theme.dim)
-                }
-                .foregroundStyle(index == 0 ? Theme.ink : Theme.dim)
-                .listRowBackground(Color.black)
+                row(day)
+                    .foregroundStyle(index == 0 ? Theme.ink : Theme.dim)
+                    .listRowBackground(Theme.background)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background(Theme.background)
         .navigationTitle("History")
+    }
+
+    /// Date and mantras on the first line; prostrations and meditation, when there were any, below.
+    private func row(_ day: DayCount) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Self.label(for: day.day))
+                    .font(Theme.zen(17, weight: .light))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 12)
+                MalaIcon(size: 13)
+                    .foregroundStyle(Theme.dim)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                Text("\(day.count)")
+                    .font(Theme.zen(22, weight: .light))
+                    .monospacedDigit()
+                Text(day.count == 1 ? "mantra" : "mantras")
+                    .font(Theme.zen(13, weight: .light))
+                    .foregroundStyle(Theme.dim)
+            }
+            if day.prostrations > 0 || day.meditationMinutes > 0 {
+                HStack(spacing: 22) {
+                    if day.prostrations > 0 {
+                        HStack(spacing: 7) {
+                            ProstrationIcon(height: 10)
+                            Text("\(day.prostrations) prostrations")
+                        }
+                    }
+                    if day.meditationMinutes > 0 {
+                        HStack(spacing: 6) {
+                            Image(systemName: Theme.meditationIcon)
+                            Text("\(day.meditationMinutes) min")
+                        }
+                    }
+                }
+                .font(Theme.zen(14, weight: .light))
+                .foregroundStyle(Theme.dim)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     /// "2026-11-02" → "Monday 2 November" (year added when it isn't this year).

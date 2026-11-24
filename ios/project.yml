@@ -7,7 +7,9 @@ targets:
   MantraRing:
     type: application
     platform: iOS
-    sources: [MantraRing]
+    sources: [MantraRing, Shared]
+    dependencies:
+      - target: MantraTimerWidget
     info:
       path: MantraRing/Info.plist
       properties:
@@ -17,9 +19,38 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Connects to your ring to count mantra taps.
         UIBackgroundModes: [bluetooth-central]
+        NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.padway.mantraring
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Saffron AppIcon-Maroon AppIcon-Robe"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+  MantraTimerWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MantraTimerWidget
+      - Shared
+      - path: MantraRing/Resources/prostration.png
+        buildPhase: resources
+    info:
+      path: MantraTimerWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Mantra Timer
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.padway.mantraring.timer
+        CODE_SIGN_STYLE: Automatic
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"

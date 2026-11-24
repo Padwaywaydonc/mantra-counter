@@ -2,7 +2,7 @@ import XCTest
 @testable import MantraRing
 
 final class TasbihCounterTests: XCTestCase {
-    func testFirstReportIsOneTap() {
+    func testFirstReportEverIsOneTap() {
         var counter = TasbihCounter()
         XCTAssertEqual(counter.taps(forRingTotal: 31), 1)
     }
@@ -19,21 +19,24 @@ final class TasbihCounterTests: XCTestCase {
         XCTAssertEqual(counter.taps(forRingTotal: 34), 3)
     }
 
+    func testTapsMadeWhileDisconnectedAreCaughtUpAfterRelaunch() {
+        // The app saw 321 last time; the ring was tapped 30 more times offline, then once live.
+        var counter = TasbihCounter(last: 321)
+        XCTAssertEqual(counter.taps(forRingTotal: 352), 31)
+    }
+
     func testDuplicateReportAddsNothing() {
-        var counter = TasbihCounter()
-        _ = counter.taps(forRingTotal: 31)
+        var counter = TasbihCounter(last: 31)
         XCTAssertEqual(counter.taps(forRingTotal: 31), 0)
     }
 
-    func testResetOnRingCountsOneTap() {
-        var counter = TasbihCounter()
-        _ = counter.taps(forRingTotal: 58)
-        XCTAssertEqual(counter.taps(forRingTotal: 1), 1)
+    func testResetRingCountsTapsSinceReset() {
+        var counter = TasbihCounter(last: 207)
+        XCTAssertEqual(counter.taps(forRingTotal: 5), 5)
     }
 
-    func testHugeJumpCountsOneTap() {
-        var counter = TasbihCounter()
-        _ = counter.taps(forRingTotal: 5)
-        XCTAssertEqual(counter.taps(forRingTotal: 500), 1)
+    func testImplausibleJumpCountsOneTap() {
+        var counter = TasbihCounter(last: 5)
+        XCTAssertEqual(counter.taps(forRingTotal: 5 + TasbihCounter.maxCatchUp + 1), 1)
     }
 }

@@ -1,74 +1,61 @@
 import SwiftUI
-import UIKit
 
-/// Opened by pressing and holding the counter screen.
-/// Pick a duration, then an ensō closes as the time passes.
+/// The meditation screen: the 10 s duration choice, then an ensō that closes as time passes.
+/// All logic lives in MeditationSession, so it also runs with the phone locked.
 struct MeditationView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: CounterStore
-    @EnvironmentObject private var ring: RingManager
-    /// Started by a triple tap on the ring: skip the picker and begin right away.
-    var autoStart = false
-    @State private var countAtStart = 0
-    @StateObject private var timer = MeditationTimer()
-    @AppStorage(MeditationTimer.minutesKey) private var minutes = 10
-    @State private var announcedEnd = false
+    @EnvironmentObject private var session: MeditationSession
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            if timer.isRunning {
-                running
-            } else {
-                picker
+            Theme.background.ignoresSafeArea()
+            switch session.phase {
+            case .choosing(let deadline): picker(deadline)
+            case .sitting: running
+            case .idle: EmptyView()
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear { if autoStart { begin() } }
-        .onChange(of: ring.tripleTaps) {
-            // Triple tap on the ring: begin from the picker, end while running.
-            if timer.isRunning {
-                timer.stop()
-                dismiss()
-            } else {
-                begin()
-            }
-        }
-        .onDisappear { timer.stop() }
     }
 
-    private var picker: some View {
-        VStack(spacing: 40) {
-            Text("Meditation").font(Theme.zen(34, weight: .light)).foregroundStyle(Theme.ink)
-            HStack(spacing: 14) {
-                ForEach(MeditationTimer.choices, id: \.self) { choice in
-                    Button { minutes = choice } label: {
-                        Text("\(choice)")
-                            .font(Theme.zen(22, weight: .light))
-                            .frame(width: 52, height: 52)
-                            .overlay(Circle().stroke(choice == minutes ? Theme.ink : Theme.faint))
+    private func picker(_ deadline: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let secondsLeft = max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up)))
+            VStack(spacing: 36) {
+                Text("Meditation").font(Theme.zen(34, weight: .light)).foregroundStyle(Theme.ink)
+                HStack(spacing: 10) {
+                    ForEach(MeditationTimer.choices, id: \.self) { choice in
+                        Button { session.choose(choice) } label: {
+                            Text("\(choice)")
+                                .font(Theme.zen(20, weight: .light))
+                                .frame(width: 46, height: 46)
+                                .overlay(Circle().stroke(choice == session.minutes ? Theme.accent : Theme.faint))
+                        }
+                        .foregroundStyle(choice == session.minutes ? Theme.ink : Theme.dim)
+                        .accessibilityLabel("\(choice) minutes")
                     }
-                    .foregroundStyle(choice == minutes ? Theme.ink : Theme.dim)
                 }
+                Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
+                Text("tap a time, or \(session.minutes) min starts in \(secondsLeft) s")
+                    .font(Theme.zen(15, weight: .light))
+                    .foregroundStyle(Theme.dim)
+                    .monospacedDigit()
+                Button("Close") { session.cancelChoice() }
+                    .font(Theme.zen(15, weight: .light))
+                    .foregroundStyle(Theme.dim)
             }
-            Text("minutes").font(Theme.zen(15, weight: .light)).foregroundStyle(Theme.dim)
-            Button("Begin", action: begin)
-            .font(Theme.zen(22, weight: .light))
-            .foregroundStyle(Theme.ink)
-            Button("Close") { dismiss() }
-                .font(Theme.zen(15, weight: .light))
-                .foregroundStyle(Theme.dim)
         }
     }
 
     private var running: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let timer = session.timer
             VStack(spacing: 48) {
                 ZStack {
                     Circle().stroke(Theme.faint, lineWidth: 2)
                     Circle()
                         .trim(from: 0, to: timer.progress())
-                        .stroke(Theme.ink, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: timer.progress())
                     VStack(spacing: 6) {
@@ -84,29 +71,16 @@ struct MeditationView: View {
                 .frame(width: 260, height: 260)
 
                 HStack(spacing: 48) {
-                    stat(max(0, store.todayCount - countAtStart), "this session")
+                    stat(max(0, store.todayCount - session.countAtStart), "this session")
                     stat(store.todayCount, "today")
                 }
 
-                Button(timer.isFinished ? "Done" : "End") {
-                    timer.stop()
-                    dismiss()
-                }
-                .font(Theme.zen(20, weight: .light))
-                .foregroundStyle(Theme.dim)
+                Button("End") { session.stop(reason: "End button") }
+                    .font(Theme.zen(20, weight: .light))
+                    .foregroundStyle(Theme.dim)
             }
-            .onChange(of: timer.isFinished) { _, finished in
-                guard finished, !announcedEnd else { return }
-                announcedEnd = true
-                Chime.play()
-            }
+            .onChange(of: context.date) { session.finishIfDue() }
         }
-    }
-
-    private func begin() {
-        announcedEnd = false
-        countAtStart = store.todayCount
-        timer.start(minutes: minutes)
     }
 
     private func stat(_ value: Int, _ label: String) -> some View {

@@ -4,8 +4,10 @@ import UserNotifications
 /// A countdown that survives the app going to the background: it keeps an end
 /// date rather than ticking, and schedules a notification for the end.
 final class MeditationTimer: ObservableObject {
-    static let choices = [5, 10, 15, 20, 30]
+    static let choices = [5, 10, 15, 20, 25, 30]
     static let minutesKey = "meditationMinutes"
+    /// Option: show the sitting time on the ring's clock instead of its counter.
+    static let ringClockKey = "meditationRingClock"
     private static let notificationID = "meditation-end"
 
     @Published private(set) var endDate: Date?
@@ -34,15 +36,21 @@ final class MeditationTimer: ObservableObject {
 
     var isFinished: Bool { isRunning && remaining() == 0 }
 
+    /// Whole minutes sat so far (all of them once finished).
+    func elapsedMinutes() -> Int {
+        guard isRunning else { return 0 }
+        return Int((duration - remaining()) / 60)
+    }
+
     func start(minutes: Int) {
         duration = TimeInterval(minutes * 60)
         endDate = now().addingTimeInterval(duration)
         if notifies { scheduleNotification(after: duration) }
     }
 
-    func stop() {
+    func stop(cancelNotification: Bool = true) {
         endDate = nil
-        guard notifies else { return }
+        guard notifies, cancelNotification else { return }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
     }
 
@@ -57,7 +65,7 @@ final class MeditationTimer: ObservableObject {
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "Meditation complete"
-            content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.soundFile))
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(Chime.endSoundFile))
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             center.add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger))
         }

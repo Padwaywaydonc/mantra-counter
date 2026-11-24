@@ -28,6 +28,15 @@ enum RingPacket {
     static let ringCounterOn: [UInt8] = [0x3B, 0x02, 0x02, 0x03, 0x01]
     static let ringCounterOff: [UInt8] = [0x3B, 0x02, 0x02, 0x00, 0x01]
 
+    static let startRawStream: [UInt8] = [0xA1, 0x04]
+
+    /// Sets the ring's clock (`01`, BCD fields, last byte = language 1 = English).
+    static func setTime(_ date: Date, calendar: Calendar = .current) -> [UInt8] {
+        let p = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let bcd = { (value: Int?) -> UInt8 in UInt8(((value ?? 0) / 10) << 4 | ((value ?? 0) % 10)) }
+        return [0x01, bcd((p.year ?? 2000) % 100), bcd(p.month), bcd(p.day), bcd(p.hour), bcd(p.minute), bcd(p.second), 1]
+    }
+
     static func make(_ bytes: [UInt8]) -> Data {
         var body = Array(bytes.prefix(length - 1))
         body += [UInt8](repeating: 0, count: length - 1 - body.count)

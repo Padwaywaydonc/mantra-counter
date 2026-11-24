@@ -43,8 +43,11 @@ final class RingManager: NSObject, ObservableObject {
     @Published private(set) var recordingURL: URL?
     /// Last running total the ring's tasbih counter reported.
     @Published private(set) var ringTotal: Int?
+    /// Prostration detection is running (it polls the motion sensor, see ProstrationSchedule).
+    @Published private(set) var prostrationsActive = false
+
     /// Bumped on every triple tap on the ring; the UI starts or ends a meditation.
-    @Published private(set) var tripleTaps = 0
+    @Published private(set) var gestures = 0
     /// Diagnostics: seconds between the latest ring taps, newest first.
     @Published private(set) var recentTapGaps: [TimeInterval] = []
     private var lastRingTapAt: TimeInterval?
@@ -63,13 +66,22 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private let onTap: () -> Void
-    private let onTripleTap: () -> Void
+    /// The meditation gesture, with how many taps it used (they are taken back off the count).
+    private let onGesture: (Int) -> Void
+    private let onProstration: () -> Void
+    /// Called on every motion reading while prostrations are counted (keeps time-outs running).
+    var onMotionTick: (() -> Void)?
+    private var prostrations = ProstrationDetector.saved()
+    /// Motion readings kept while calibrating prostrations.
+    private var calibrationReadings: [ProstrationCalibration.Reading]?
+    private var prostrationLog: [String] = []
+    private var scheduleTimer: Timer?
     private var central: CBCentralManager!
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
     private var detector = TapDetector()
-    private var tasbih = TasbihCounter()
-    private var tripleTap = TripleTapDetector()
+    private var tasbih = TasbihCounter(last: UserDefaults.standard.object(forKey: TasbihCounter.storageKey) as? Int)
+    private var quickTap = QuickTapDetector(gesture: QuickTapDetector.saved)
     private var pendingWrites: [Data] = []
     private var lastReplyAt = Date.distantPast
     private var watchdog: Timer?
@@ -80,10 +92,12 @@ final class RingManager: NSObject, ObservableObject {
     private var recordingStart = Date()
     private var searchRetry: Timer?
 
-    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onTripleTap: @escaping () -> Void) {
+    init(source: Source, threshold: Double, onTap: @escaping () -> Void, onGesture: @escaping (Int) -> Void,
+         onProstration: @escaping () -> Void) {
         self.source = source
         self.onTap = onTap
-        self.onTripleTap = onTripleTap
+        self.onGesture = onGesture
+        self.onProstration = onProstration
         super.init()
         detector.threshold = threshold
         central = CBCentralManager(delegate: self, queue: nil,
@@ -173,12 +187,118 @@ final class RingManager: NSObject, ObservableObject {
 
     private func startSession() {
         detector.reset()
-        tasbih.reset()
         send(RingPacket.stopRawStream)
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
+        if clockUntil == nil { send(RingPacket.setTime(Date())) }
         send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
+        prostrationsActive = false
         if source == .motion { startPolling() }
+        refreshProstrations()
+        if let end = clockUntil {   // reconnected during a meditation
+            clockUntil = nil
+            if Date() < end { startMeditationClock(until: end) }
+        }
+        scheduleTimer?.invalidate()
+        scheduleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            self?.refreshProstrations()
+        }
+    }
+
+    // MARK: - Sitting time on the ring
+
+    /// While set, the ring's clock shows the time sat (it was set to 00:00 at the start).
+    private var clockUntil: Date?
+
+    /// Shows the sitting time on the ring: counter mode off so the clock page shows, clock
+    /// set to 00:00 so it counts up. The 1 Hz raw stream keeps waking the app, even when
+    /// the phone is locked, so the real time comes back when the meditation ends.
+    func startMeditationClock(until end: Date) {
+        guard state == .connected else { return }
+        clockUntil = end
+        send(RingPacket.ringCounterOff)
+        send(RingPacket.setTime(Calendar.current.startOfDay(for: Date())))
+        send(RingPacket.startRawStream)
+    }
+
+    /// Puts the real time back and the ring counter on again.
+    func stopMeditationClock() {
+        guard clockUntil != nil else { return }
+        clockUntil = nil
+        send(RingPacket.setTime(Date()))
+        if !pollingNeeded { send(RingPacket.stopRawStream) }
+        send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
+    }
+
+    private func checkMeditationClock() {
+        if let end = clockUntil, Date() >= end { stopMeditationClock() }
+    }
+
+    /// Motion readings are needed for motion counting, prostrations and calibration.
+    private var pollingNeeded: Bool { source == .motion || prostrationsActive || calibrationReadings != nil }
+
+    // MARK: - Prostration calibration and recording
+
+    @Published private(set) var calibrating = false
+
+    func startCalibration() {
+        guard state == .connected else { return }
+        calibrationReadings = []
+        calibrating = true
+        if source != .motion && !prostrationsActive { startPolling() }
+        EventLog.log("prostration calibration started")
+    }
+
+    /// Ends calibration and hands back what was recorded.
+    func stopCalibration() -> [ProstrationCalibration.Reading] {
+        let readings = calibrationReadings ?? []
+        calibrationReadings = nil
+        calibrating = false
+        if !pollingNeeded { watchdog?.invalidate() }
+        prostrations = ProstrationDetector.saved()
+        EventLog.log("prostration calibration stopped, \(readings.count) readings")
+        return readings
+    }
+
+    /// Today's prostration-window readings as CSV, to share for tuning.
+    static var prostrationRecordingURL: URL {
+        let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("prostrations-\(day).csv")
+    }
+
+    private func logProstrationReading(_ reading: Vector3, counted: Bool) {
+        let t = String(format: "%.3f", Date().timeIntervalSince1970)
+        prostrationLog.append("\(t),\(reading.x),\(reading.y),\(reading.z),\(counted ? 1 : 0)")
+        guard prostrationLog.count >= 50 else { return }
+        flushProstrationLog()
+    }
+
+    private func flushProstrationLog() {
+        guard !prostrationLog.isEmpty else { return }
+        let url = Self.prostrationRecordingURL
+        let data = Data((prostrationLog.joined(separator: "\n") + "\n").utf8)
+        prostrationLog.removeAll()
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? (Data("t,x,y,z,counted\n".utf8) + data).write(to: url)
+        }
+    }
+
+    /// Starts or stops prostration detection according to the schedule. Called on
+    /// connect, every 30 s in the foreground, on app activation and on ring events.
+    func refreshProstrations() {
+        let active = ProstrationSchedule.load().isActive(at: Date())
+        guard active != prostrationsActive, state == .connected else { return }
+        prostrationsActive = active
+        prostrations = ProstrationDetector.saved()
+        if !active { flushProstrationLog() }
+        EventLog.log("prostration detection \(active ? "on" : "off")")
+        if active && source != .motion && calibrationReadings == nil { startPolling() }
+        if !pollingNeeded { watchdog?.invalidate() }
     }
 
     private func startPolling() {
@@ -193,12 +313,15 @@ final class RingManager: NSObject, ObservableObject {
     private func stopPolling(keepConnection: Bool = false) {
         watchdog?.invalidate()
         watchdog = nil
+        scheduleTimer?.invalidate()
+        scheduleTimer = nil
+        prostrationsActive = false
         pendingWrites.removeAll()
         if !keepConnection { writeChar = nil }
     }
 
     private func restartIfStalled() {
-        guard state == .connected, source == .motion,
+        guard state == .connected, pollingNeeded,
               Date().timeIntervalSince(lastReplyAt) > Self.stallTimeout else { return }
         lastReplyAt = Date()
         for _ in 0..<Self.requestsInFlight { requestReading() }
@@ -229,30 +352,46 @@ final class RingManager: NSObject, ObservableObject {
     }
 
     private func handle(_ data: Data) {
+        checkMeditationClock()
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
+            refreshProstrations()
+            // Always track the ring's total, so switching sources never replays old taps.
+            let taps = tasbih.taps(forRingTotal: total)
+            UserDefaults.standard.set(total, forKey: TasbihCounter.storageKey)
             guard source == .ring else { return }
-            for _ in 0..<tasbih.taps(forRingTotal: total) {
-                onTap()
+            for _ in 0..<taps { onTap() }
+            if taps > 1 { EventLog.log("ring caught up \(taps) taps (total \(total))") }
+            // Only a single live tap can be part of the gesture; a batch is offline catch-up.
+            if taps == 1 {
                 let now = ProcessInfo.processInfo.systemUptime
                 if let last = lastRingTapAt {
                     recentTapGaps = Array(([now - last] + recentTapGaps).prefix(6))
                 }
                 lastRingTapAt = now
-                if tripleTap.tap(at: now) {
-                    onTripleTap()
-                    tripleTaps += 1
+                quickTap.gesture = QuickTapDetector.saved
+                if quickTap.tap(at: now) {
+                    gestures += 1
+                    onGesture(quickTap.gesture.taps)
                 }
             }
-        } else if source == .motion, let reading = RingPacket.accelerometer(from: data) {
+        } else if pollingNeeded, let reading = RingPacket.accelerometer(from: data) {
             lastReplyAt = Date()
             requestReading()
             countRate(reading)
+            calibrationReadings?.append(.init(time: ProcessInfo.processInfo.systemUptime, value: reading))
+            if prostrationsActive {
+                let counted = prostrations.feed(reading, at: ProcessInfo.processInfo.systemUptime)
+                if counted { onProstration() }
+                logProstrationReading(reading, counted: counted)
+                onMotionTick?()
+                refreshProstrations()   // also ends detection when the window closes
+            }
             if isRecording {
                 recordedLines.append(String(format: "%.3f,%d,%d,%d", Date().timeIntervalSince(recordingStart),
                                             reading.x, reading.y, reading.z))
             }
-            if let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
+            if source == .motion, let movement = detector.feed(reading, at: ProcessInfo.processInfo.systemUptime) {
                 recentMovements = Array(([movement] + recentMovements).prefix(10))
                 if movement.verdict == .tap { onTap() }
             }
@@ -300,6 +439,7 @@ extension RingManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        EventLog.log("ring connected")
         peripheral.discoverServices([UUIDs.service])
     }
 
@@ -308,6 +448,7 @@ extension RingManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        EventLog.log("ring disconnected\(error.map { ": \($0.localizedDescription)" } ?? "")")
         stopPolling()
         guard ring?.identifier == peripheral.identifier else { return }
         connect(peripheral)

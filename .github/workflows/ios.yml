@@ -42,16 +42,33 @@ jobs:
           xcrun simctl boot "$SIM_ID" || true
           xcrun simctl bootstatus "$SIM_ID"
           xcrun simctl install "$SIM_ID" simbuild/Build/Products/Debug-iphonesimulator/MantraRing.app
-          xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo
-          sleep 6
           mkdir -p screenshots
-          xcrun simctl io "$SIM_ID" screenshot screenshots/counter.png
+          for style in current saffron maroon robe; do
+            xcrun simctl terminate "$SIM_ID" com.padway.mantraring || true
+            xcrun simctl launch "$SIM_ID" com.padway.mantraring -screenshotDemo -palette "$style"
+            sleep 6
+            xcrun simctl io "$SIM_ID" screenshot "screenshots/counter-$style.png"
+          done
 
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: screenshots
           path: ios/screenshots
+
+      - name: App Store screenshots (6.9-inch)
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j \
+            | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].endswith('Pro Max')][-1])")
+          xcodebuild test -project MantraRing.xcodeproj -scheme MantraRing -destination "id=$SIM_ID" \
+            -only-testing:MantraRingUITests/StoreScreenshotsUITests -resultBundlePath Store.xcresult CODE_SIGNING_ALLOWED=NO
+          mkdir -p store-screenshots
+          xcrun xcresulttool export attachments --path Store.xcresult --output-path store-screenshots
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: store-screenshots
+          path: ios/store-screenshots
 
       - name: Build unsigned app
         run: |
@@ -60,6 +77,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/MantraRing.app Payload/
+          test -f Payload/MantraRing.app/PrivacyInfo.xcprivacy || { echo "privacy manifest missing from the app"; exit 1; }
           zip -qr MantraRing.ipa Payload
 
       - uses: actions/upload-artifact@v5

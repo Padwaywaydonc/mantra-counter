@@ -32,6 +32,19 @@ final class MeditationTests: XCTestCase {
         XCTAssertFalse(timer.isRunning)
     }
 
+    func testElapsedMinutes() {
+        let timer = makeTimer()
+        timer.start(minutes: 25)
+        clock += 7 * 60 + 50
+        XCTAssertEqual(timer.elapsedMinutes(), 7)
+        clock += 3600
+        XCTAssertEqual(timer.elapsedMinutes(), 25)
+    }
+
+    func testChoicesIncludeTwentyFive() {
+        XCTAssertEqual(MeditationTimer.choices, [5, 10, 15, 20, 25, 30])
+    }
+
     func testFormat() {
         XCTAssertEqual(MeditationTimer.format(600), "10:00")
         XCTAssertEqual(MeditationTimer.format(59.2), "1:00")
