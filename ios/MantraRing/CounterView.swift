@@ -204,6 +204,7 @@ struct CounterView: View {
     }
 
     private var statusText: String {
+        if MantraRingApp.isScreenshotDemo { return "ring connected · 82%" }
         switch ring.state {
         case .bluetoothOff: return "Bluetooth is off"
         case .unauthorized: return "Allow Bluetooth in Settings"

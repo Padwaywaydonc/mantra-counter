@@ -5,6 +5,8 @@ import UIKit
 struct MantraRingApp: App {
     static let thresholdKey = "tapThreshold"
     static let sourceKey = "countingSource"
+    /// CI screenshots: sample counts, a connected-looking ring, no permission prompts.
+    static let isScreenshotDemo = CommandLine.arguments.contains("-screenshotDemo")
 
     @StateObject private var store: CounterStore
     @StateObject private var ring: RingManager
@@ -16,7 +18,7 @@ struct MantraRingApp: App {
     init() {
         let store = CounterStore()
         // CI screenshots: show a count part-way through the third mala.
-        if CommandLine.arguments.contains("-screenshotDemo"), store.todayCount == 0 {
+        if Self.isScreenshotDemo, store.todayCount == 0 {
             (0..<230).forEach { _ in store.increment() }
             (0..<12).forEach { _ in store.addProstration() }
             store.addMeditation(minutes: 25)
@@ -52,7 +54,7 @@ struct MantraRingApp: App {
         session.attach(ring)
         MeditationStarter.handler = { [weak session] in await session?.startFromLockScreen() }
         _ring = StateObject(wrappedValue: ring)
-        ProstrationSchedule.load().scheduleReminder()
+        if !Self.isScreenshotDemo { ProstrationSchedule.load().scheduleReminder() }
         EventLog.log("app launched")
     }
 
