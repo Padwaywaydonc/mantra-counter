@@ -82,6 +82,16 @@ final class MeditationSession: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.choiceWindow, execute: work)
     }
 
+    /// From the lock-screen button: stays in the intent until the sitting has begun, because
+    /// iOS lets a locked phone start the lock-screen countdown only from inside that intent.
+    func startFromLockScreen() async {
+        requestStart(reason: "lock screen button")
+        let giveUp = Date().addingTimeInterval(Self.choiceWindow + 5)
+        while case .choosing = phase, Date() < giveUp {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+
     func choose(_ minutes: Int) {
         self.minutes = minutes
         begin(reason: "chose \(minutes) min")

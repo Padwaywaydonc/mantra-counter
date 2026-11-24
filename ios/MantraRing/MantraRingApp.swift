@@ -50,6 +50,7 @@ struct MantraRingApp: App {
             EventLog.log("prostration counted: \(store.todayProstrations)")
         })
         session.attach(ring)
+        MeditationStarter.handler = { [weak session] in await session?.startFromLockScreen() }
         _ring = StateObject(wrappedValue: ring)
         ProstrationSchedule.load().scheduleReminder()
         EventLog.log("app launched")

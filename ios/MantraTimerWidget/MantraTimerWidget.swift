@@ -7,6 +7,23 @@ struct MantraTimerWidgetBundle: WidgetBundle {
     var body: some Widget {
         MeditationActivityWidget()
         ProstrationActivityWidget()
+        if #available(iOS 18.0, *) {
+            StartMeditationControl()
+        }
+    }
+}
+
+/// A button for the lock screen (instead of the torch or camera) or Control Center.
+@available(iOS 18.0, *)
+struct StartMeditationControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.padway.mantraring.start-meditation") {
+            ControlWidgetButton(action: StartMeditationIntent()) {
+                Label("Meditate", systemImage: "figure.mind.and.body")
+            }
+        }
+        .displayName("Start meditation")
+        .description("Opens the choice of how long to sit.")
     }
 }
 

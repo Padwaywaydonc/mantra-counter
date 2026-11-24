@@ -95,7 +95,12 @@ struct CounterView: View {
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink { HistoryView() } label: { Image(systemName: "calendar") }
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { session.requestStart(reason: "button") } label: {
+                    Image(systemName: Theme.meditationIcon)
+                }
+                .accessibilityLabel("Start meditation")
+                .accessibilityIdentifier("startMeditation")
                 NavigationLink { SettingsView() } label: { Image(systemName: "slider.horizontal.3") }
             }
         }
@@ -130,9 +135,9 @@ struct CounterView: View {
 
     private var hintText: String {
         switch QuickTapDetector.saved {
-        case .off: "hold for meditation"
-        case .double: "hold, or tap the ring twice quickly, for meditation"
-        case .triple: "hold, or tap the ring 3× quickly, for meditation"
+        case .off: "meditation: the figure above, or hold the screen"
+        case .double: "meditation: the figure above, or tap the ring twice quickly"
+        case .triple: "meditation: the figure above, or tap the ring 3× quickly"
         }
     }
 
