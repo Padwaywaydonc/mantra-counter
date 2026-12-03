@@ -16,6 +16,8 @@ struct ProstrationDetector {
     static let defaultB = Vector3(x: -53, y: -110, z: 525)     // palms up
     static let posesKey = "prostrationPoses"
     static let minGapKey = "prostrationMinGap"
+    /// nearAngle, hold, within – learned from recent days (absent: the defaults below).
+    static let timingKey = "prostrationTiming"
 
     var poseA: Vector3
     var poseB: Vector3
@@ -49,12 +51,16 @@ struct ProstrationDetector {
         }
         let gap = defaults.double(forKey: minGapKey)
         if gap > 0 { detector.minGap = gap }
+        if let t = defaults.array(forKey: timingKey) as? [Double], t.count == 3 {
+            (detector.nearAngle, detector.hold, detector.within) = (t[0], t[1], t[2])
+        }
         return detector
     }
 
     func save(_ defaults: UserDefaults = .standard) {
         defaults.set([poseA.x, poseA.y, poseA.z, poseB.x, poseB.y, poseB.z], forKey: Self.posesKey)
         defaults.set(minGap, forKey: Self.minGapKey)
+        defaults.set([nearAngle, hold, within], forKey: Self.timingKey)
     }
 
     mutating func reset() {

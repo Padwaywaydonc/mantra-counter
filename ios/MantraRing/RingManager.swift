@@ -76,6 +76,8 @@ final class RingManager: NSObject, ObservableObject {
     private var calibrationReadings: [ProstrationCalibration.Reading]?
     private var prostrationLog: [String] = []
     private var scheduleTimer: Timer?
+    /// Whether the ring's 1 Hz raw stream is on. It keeps the app awake in the background.
+    private var rawStreamOn = false
     private var central: CBCentralManager!
     private var ring: CBPeripheral?
     private var writeChar: CBCharacteristic?
@@ -188,6 +190,7 @@ final class RingManager: NSObject, ObservableObject {
     private func startSession() {
         detector.reset()
         send(RingPacket.stopRawStream)
+        rawStreamOn = false
         send(RingPacket.cameraModeOff)
         send(RingPacket.battery)
         if clockUntil == nil { send(RingPacket.setTime(Date())) }
@@ -203,6 +206,33 @@ final class RingManager: NSObject, ObservableObject {
         scheduleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             self?.refreshProstrations()
         }
+        updateRawStream()
+    }
+
+    // MARK: - Staying awake
+
+    /// Starts prostration detection at the window start without opening the app. iOS cannot
+    /// wake an app at a clock time, but it does wake it for every packet from the ring, so
+    /// the ring's 1 Hz raw stream acts as the alarm clock. Off while motion polling runs:
+    /// polling keeps the app awake by itself, and the stream's readings would disturb it.
+    private var wantsRawStream: Bool {
+        guard state == .connected, !pollingNeeded else { return false }
+        if clockUntil != nil { return true }
+        return ProstrationSchedule.load().mode == .window && ProstrationSchedule.autoStart
+    }
+
+    private func updateRawStream() {
+        let wanted = wantsRawStream
+        guard wanted != rawStreamOn else { return }
+        rawStreamOn = wanted
+        send(wanted ? RingPacket.startRawStream : RingPacket.stopRawStream)
+        EventLog.log("ring keep-awake stream \(wanted ? "on" : "off")")
+    }
+
+    /// Settings changed (schedule, auto start): start or stop the stream accordingly.
+    func scheduleChanged() {
+        refreshProstrations()
+        updateRawStream()
     }
 
     // MARK: - Sitting time on the ring
@@ -218,7 +248,7 @@ final class RingManager: NSObject, ObservableObject {
         clockUntil = end
         send(RingPacket.ringCounterOff)
         send(RingPacket.setTime(Calendar.current.startOfDay(for: Date())))
-        send(RingPacket.startRawStream)
+        updateRawStream()
     }
 
     /// Puts the real time back and the ring counter on again.
@@ -226,7 +256,7 @@ final class RingManager: NSObject, ObservableObject {
         guard clockUntil != nil else { return }
         clockUntil = nil
         send(RingPacket.setTime(Date()))
-        if !pollingNeeded { send(RingPacket.stopRawStream) }
+        updateRawStream()
         send(source == .ring ? RingPacket.ringCounterOn : RingPacket.ringCounterOff)
     }
 
@@ -245,6 +275,7 @@ final class RingManager: NSObject, ObservableObject {
         guard state == .connected else { return }
         calibrationReadings = []
         calibrating = true
+        updateRawStream()
         if source != .motion && !prostrationsActive { startPolling() }
         EventLog.log("prostration calibration started")
     }
@@ -256,6 +287,7 @@ final class RingManager: NSObject, ObservableObject {
         calibrating = false
         if !pollingNeeded { watchdog?.invalidate() }
         prostrations = ProstrationDetector.saved()
+        updateRawStream()
         EventLog.log("prostration calibration stopped, \(readings.count) readings")
         return readings
     }
@@ -296,9 +328,16 @@ final class RingManager: NSObject, ObservableObject {
         prostrationsActive = active
         prostrations = ProstrationDetector.saved()
         if !active { flushProstrationLog() }
-        EventLog.log("prostration detection \(active ? "on" : "off")")
+        EventLog.log("prostration detection \(active ? "on" : "off"), ring battery \(battery.map { "\($0)%" } ?? "?")")
+        send(RingPacket.battery)
+        updateRawStream()
         if active && source != .motion && calibrationReadings == nil { startPolling() }
         if !pollingNeeded { watchdog?.invalidate() }
+    }
+
+    /// New detector settings were saved (calibration, learning from recent days).
+    func reloadProstrationSettings() {
+        prostrations = ProstrationDetector.saved()
     }
 
     private func startPolling() {
@@ -316,6 +355,7 @@ final class RingManager: NSObject, ObservableObject {
         scheduleTimer?.invalidate()
         scheduleTimer = nil
         prostrationsActive = false
+        rawStreamOn = false
         pendingWrites.removeAll()
         if !keepConnection { writeChar = nil }
     }
@@ -353,6 +393,7 @@ final class RingManager: NSObject, ObservableObject {
 
     private func handle(_ data: Data) {
         checkMeditationClock()
+        refreshProstrations()   // the keep-awake stream lands here once a second
         if let total = RingPacket.tasbihTotal(from: data) {
             ringTotal = total
             refreshProstrations()

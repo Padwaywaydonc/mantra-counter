@@ -14,6 +14,14 @@ struct ProstrationSchedule: Equatable {
     static let defaultStart = 7 * 60 + 30
     static let defaultEnd = 8 * 60 + 30
     private static let reminderID = "prostration-reminder"
+    static let autoStartKey = "prostrationAutoStart"
+
+    /// Detection starts by itself at the window start (see RingManager's keep-awake stream).
+    /// Off: a daily notification instead, to tap.
+    static var autoStart: Bool {
+        get { UserDefaults.standard.object(forKey: autoStartKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: autoStartKey) }
+    }
 
     var mode: Mode
     /// Minutes after midnight.
@@ -38,12 +46,12 @@ struct ProstrationSchedule: Equatable {
         }
     }
 
-    /// A daily notification at the window start: tapping it opens the app, which
-    /// starts detection (iOS doesn't let an app wake itself at a clock time).
+    /// Without auto start, a daily notification at the window start: tapping it opens the
+    /// app, which starts detection (iOS doesn't let an app wake itself at a clock time).
     func scheduleReminder() {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.reminderID])
-        guard mode == .window else { return }
+        guard mode == .window, !Self.autoStart else { return }
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
