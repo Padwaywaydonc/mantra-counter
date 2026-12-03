@@ -12,6 +12,8 @@ struct SettingsView: View {
     @AppStorage(ProstrationSchedule.modeKey) private var prostrationMode = ProstrationSchedule.Mode.window
     @AppStorage(ProstrationSchedule.startKey) private var prostrationStart = ProstrationSchedule.defaultStart
     @AppStorage(ProstrationSchedule.endKey) private var prostrationEnd = ProstrationSchedule.defaultEnd
+    @AppStorage(ProstrationSchedule.autoStartKey) private var prostrationAutoStart = true
+    @State private var sharedRecordings: [URL] = []
 
     var body: some View {
         Form {
@@ -80,13 +82,16 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 if prostrationMode == .window {
+                    Toggle("Start by itself", isOn: $prostrationAutoStart)
                     DatePicker("From", selection: timeBinding($prostrationStart), displayedComponents: .hourAndMinute)
                     DatePicker("Until", selection: timeBinding($prostrationEnd), displayedComponents: .hourAndMinute)
                 }
                 Stepper("Goal: \(prostrationGoal)", value: $prostrationGoal, in: 9...1080, step: 9)
+                NavigationLink("Learn from recent days") { ProstrationLearnView() }
                 NavigationLink("Calibrate to my prostrations") { CalibrationView() }
-                if FileManager.default.fileExists(atPath: RingManager.prostrationRecordingURL.path) {
-                    ShareLink("Share today's prostration recording", item: RingManager.prostrationRecordingURL)
+                Button("Share recordings (2 weeks)") {
+                    let totals = Dictionary(store.days.map { ($0.day, $0.prostrations) }, uniquingKeysWith: { a, _ in a })
+                    sharedRecordings = ProstrationRecordings.filesToShare(totals: totals)
                 }
                 LabeledContent("Now", value: ring.prostrationsActive ? "counting" : "off")
             } header: {
@@ -94,7 +99,11 @@ struct SettingsView: View {
             } footer: {
                 Text("Counts full prostrations from the ring's motion sensor: standing, then lying stretched out. "
                      + "This keeps the ring's radio busy, so it runs only in the daily window. "
-                     + "A notification at the start time opens the app and begins counting.")
+                     + (prostrationAutoStart
+                        ? "To start by itself the ring sends the phone a small signal every second outside the window; "
+                          + "don't swipe the app away. "
+                        : "A notification at the start time opens the app and begins counting. ")
+                     + "Learn from recent days compares the app's counts with your real ones and tunes the counting.")
             }
 
             Section("Colours") {
@@ -163,7 +172,14 @@ struct SettingsView: View {
         .onChange(of: ProstrationSchedule(mode: prostrationMode, start: prostrationStart, end: prostrationEnd)) {
             _, schedule in
             schedule.scheduleReminder()
-            ring.refreshProstrations()
+            ring.scheduleChanged()
+        }
+        .onChange(of: prostrationAutoStart) {
+            ProstrationSchedule.load().scheduleReminder()
+            ring.scheduleChanged()
+        }
+        .sheet(isPresented: Binding(get: { !sharedRecordings.isEmpty }, set: { if !$0 { sharedRecordings = [] } })) {
+            ShareSheet(items: sharedRecordings)
         }
     }
 
@@ -177,4 +193,15 @@ struct SettingsView: View {
                 minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
             })
     }
+}
+
+/// The system share sheet for several files at once.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [URL]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

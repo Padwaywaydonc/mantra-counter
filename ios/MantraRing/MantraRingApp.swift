@@ -55,6 +55,7 @@ struct MantraRingApp: App {
         MeditationStarter.handler = { [weak session] in await session?.startFromLockScreen() }
         _ring = StateObject(wrappedValue: ring)
         if !Self.isScreenshotDemo { ProstrationSchedule.load().scheduleReminder() }
+        ProstrationRecordings.prune()
         EventLog.log("app launched")
     }
 
